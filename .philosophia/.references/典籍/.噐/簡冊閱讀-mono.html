@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>簡冊閱讀</title>
+<style>
+	/* ============ 主题变量：字号、列距、纸色、墨色、分隔线 ============ */
+	:root {
+		--font-size: 20px;
+		--line-gap: 1.9;
+		--paper: #f4efe4;
+		--panel: #efe8da;
+		--ink: #26221d;
+		--line: rgba(0,0,0,.12);
+	}
+
+	* { box-sizing: border-box; }
+
+	html, body {
+		margin: 0;
+		height: 100%;
+		background: var(--paper);
+		color: var(--ink);
+		font-family: 
+			"Source Han Serif SC", 
+			"Noto Serif SC", 
+			"Songti SC", 
+			"STSong", 
+			"SimSun", 
+			serif;
+		overflow: hidden;
+	}
+
+	/* ============ 整体：上下三段（页签 / 预览 / 调节 / 输入） ============ */
+	.app {
+		display: flex;
+		flex-direction: column;
+		height: 100vh;
+		height: 100dvh;
+	}
+
+	/* ============ 顶部页签栏 ============ */
+	.tab-bar {
+		flex: 0 0 auto;
+		display: flex;
+		align-items: center;
+		gap: .35rem;
+		padding: .35rem .7rem;
+		background: var(--panel);
+		border-bottom: 1px solid var(--line);
+		overflow-x: auto;
+		overflow-y: hidden;
+		white-space: nowrap;
+		scrollbar-width: thin;
+	}
+
+	.tab-bar::-webkit-scrollbar { height: 5px; }
+	.tab-bar::-webkit-scrollbar-thumb {
+		background: rgba(0,0,0,.15);
+		border-radius: 3px;
+	}
+
+	.tab {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		gap: .25em;
+		padding: .24rem .6rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		font: inherit;
+		font-size: 12px;
+		letter-spacing: .04em;
+		cursor: pointer;
+		color: inherit;
+		white-space: nowrap;
+		transition: background .15s, border-color .15s;
+	}
+
+	.tab:hover { background: rgba(0,0,0,.05); }
+
+	.tab.active {
+		background: #fffdf8;
+		border-color: rgba(0,0,0,.28);
+		font-weight: 600;
+	}
+
+	/* 页签名称：可点击进入内联改名 */
+	.tab-label {
+		outline: none;
+		cursor: pointer;
+		padding: 0 .1em;
+		border-radius: 3px;
+	}
+
+	.tab-label:focus {
+		background: rgba(0,0,0,.06);
+		cursor: text;
+	}
+
+	.tab .close {
+		font-size: 14px;
+		line-height: 1;
+		opacity: .35;
+		margin-left: .15em;
+	}
+
+	.tab .close:hover { opacity: 1; }
+
+	.tab-add {
+		flex: 0 0 auto;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		border: 1px dashed rgba(0,0,0,.25);
+		background: transparent;
+		font-size: 16px;
+		line-height: 1;
+		cursor: pointer;
+		color: inherit;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		transition: background .15s;
+	}
+
+	.tab-add:hover { background: rgba(0,0,0,.06); }
+
+	/* ============ 上方：竖排预览 ============ */
+	.preview {
+		flex: 1;
+		min-height: 0;              /* 关键：允许 flex 子项收缩，否则滚动静止 */
+		padding: 2rem 2.5rem;
+		overflow-x: auto;
+		overflow-y: hidden;
+		writing-mode: vertical-rl;  /* 竖排，列自右向左 */
+		text-orientation: mixed;    /* 中文直立，西文旋转 */
+		font-size: var(--font-size);
+		line-height: var(--line-gap);
+		letter-spacing: .06em;
+		background: var(--paper);
+	}
+
+	/* 一个 .para 是一自然段；内部每个 .line 是一逻辑行，独立成块。
+	   段首缩进完全由 .line 的 padding-inline-start 决定，不再自动空两格。 */
+	.preview .para {
+		margin: 0;
+		margin-block-end: 1.2em;    /* 竖排下 = 段与段的列间距 */
+	}
+
+	/* 逻辑行：竖排下所有自动换出的列共享同一 padding，形成悬挂缩进 */
+	.preview .line {
+		margin: 0;
+		text-align: justify;
+		white-space: pre-wrap;
+	}
+
+	.preview .placeholder {
+		text-indent: 0;
+		opacity: .4;
+	}
+
+	.preview::-webkit-scrollbar { height: 9px; }
+	.preview::-webkit-scrollbar-track { background: transparent; }
+	.preview::-webkit-scrollbar-thumb {
+		background: rgba(0,0,0,.16);
+		border-radius: 5px;
+	}
+
+	/* ============ 中间：调节条（两条滑块 + 状态行） ============ */
+	.toolbar {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: .4rem;
+		padding: .55rem 1rem .55rem;
+		background: var(--panel);
+		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.controls {
+		display: flex;
+		flex-direction: column;
+		gap: .3rem;
+		font-size: 13px;
+		opacity: .9;
+	}
+
+	.controls label {
+		display: flex;
+		align-items: center;
+		gap: .55rem;
+		white-space: nowrap;
+	}
+
+	.controls input[type=range] {
+		flex: 1;
+		accent-color: #6b5d43;
+	}
+
+	.controls output {
+		width: 2.6em;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.toolbar-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 12px;
+		letter-spacing: .05em;
+		min-height: 1.2em;
+	}
+
+	.toolbar-foot .meta { opacity: .55; white-space: nowrap; }
+
+	#saved {
+		color: #6b5d43;
+		transition: opacity .3s;
+		white-space: nowrap;
+	}
+
+	/* ============ 下方：输入区 ============ */
+	.input-area {
+		flex: 0 0 28vh;
+		min-height: 124px;
+		max-height: 44vh;
+		display: flex;
+		flex-direction: column;
+		gap: .4rem;
+		padding: .6rem 1rem .8rem;
+		background: var(--panel);
+	}
+
+	.input-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 13px;
+		letter-spacing: .12em;
+		opacity: .8;
+		flex: 0 0 auto;
+	}
+
+	.input-head .title { white-space: nowrap; }
+
+	.input-head .btns { display: flex; gap: .4rem; }
+
+	.input-head button {
+		font: inherit;
+		font-size: 12px;
+		letter-spacing: .05em;
+		padding: .26rem .7rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		transition: background .15s;
+		white-space: nowrap;
+	}
+	.input-head button:hover { background: rgba(0,0,0,.06); }
+
+	#input {
+		flex: 1;
+		width: 100%;
+		resize: none;
+		padding: .7rem .8rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: #fffdf8;
+		color: inherit;
+		font-family: inherit;
+		font-size: 15px;
+		line-height: 1.7;
+		outline: none;
+	}
+	#input:focus { border-color: rgba(0,0,0,.35); }
+
+	/* ============ 书籍选择面板 ============ */
+	.picker-mask {
+		position: fixed;
+		inset: 0;
+		background: rgba(0,0,0,.28);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 100;
+		padding: 1rem;
+	}
+
+	.picker-mask[hidden] { display: none; }
+
+	.picker {
+		background: var(--paper);
+		border-radius: 12px;
+		padding: 1rem;
+		width: min(90vw, 560px);
+		max-height: 78vh;
+		display: flex;
+		flex-direction: column;
+		gap: .65rem;
+		box-shadow: 0 12px 36px rgba(0,0,0,.18);
+	}
+
+	.picker h2 {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 500;
+		letter-spacing: .12em;
+		opacity: .7;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.picker h2 button {
+		font: inherit;
+		font-size: 12px;
+		padding: .2rem .6rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.picker-search {
+		width: 100%;
+		padding: .5rem .7rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: #fffdf8;
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		outline: none;
+	}
+	.picker-search:focus { border-color: rgba(0,0,0,.35); }
+
+	.picker-body {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: .65rem;
+		padding-right: .2rem;
+	}
+
+	.picker-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: .45rem;
+	}
+
+	.picker-list button {
+		font: inherit;
+		font-size: 13px;
+		letter-spacing: .04em;
+		padding: .5rem .6rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: #fffdf8;
+		color: inherit;
+		cursor: pointer;
+		text-align: left;
+		transition: background .15s;
+	}
+
+	.picker-list button:hover { background: #f7f1e5; }
+
+	.picker-list button.opened {
+		border-color: rgba(0,0,0,.3);
+		background: #f2ead8;
+	}
+
+	.picker-list button[hidden] { display: none; }
+
+	.picker-empty {
+		grid-column: 1 / -1;
+		font-size: 13px;
+		opacity: .45;
+		text-align: center;
+		padding: .8rem 0;
+	}
+
+	.picker-divider {
+		border-top: 1px solid var(--line);
+		margin: .1rem 0;
+	}
+
+	.picker-divider[hidden] { display: none; }
+
+	/* 已命名列表：每项含主按钮 + 删除角标 */
+	.picker-named {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: .45rem;
+	}
+
+	.picker-named[hidden] { display: none; }
+
+	.named-item {
+		position: relative;
+		display: flex;
+	}
+
+	.named-item[hidden] { display: none; }
+
+	.picker-named .named-btn {
+		flex: 1;
+		font: inherit;
+		font-size: 13px;
+		letter-spacing: .04em;
+		padding: .5rem 1.9em .5rem .6rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: #fffdf8;
+		color: inherit;
+		cursor: pointer;
+		text-align: left;
+		transition: background .15s;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.picker-named .named-btn:hover { background: #f7f1e5; }
+
+	.picker-named .named-btn.opened {
+		border-color: rgba(0,0,0,.3);
+		background: #f2ead8;
+	}
+
+	.picker-named .named-del {
+		position: absolute;
+		right: 4px;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 20px;
+		height: 20px;
+		border: none;
+		background: transparent;
+		color: inherit;
+		font-size: 14px;
+		line-height: 1;
+		cursor: pointer;
+		opacity: .38;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+	}
+
+	.picker-named .named-del:hover {
+		opacity: 1;
+		background: rgba(0,0,0,.08);
+	}
+
+	/* ============ 关闭未命名标签的对话框 ============ */
+	.close-dialog-mask {
+		position: fixed;
+		inset: 0;
+		background: rgba(0,0,0,.32);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 200;
+		padding: 1rem;
+	}
+
+	.close-dialog-mask[hidden] { display: none; }
+
+	.close-dialog {
+		background: var(--paper);
+		border-radius: 12px;
+		padding: 1.2rem;
+		width: min(90vw, 360px);
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: .8rem;
+		box-shadow: 0 12px 36px rgba(0,0,0,.2);
+	}
+
+	.close-dialog .close-x {
+		position: absolute;
+		top: .5rem;
+		right: .6rem;
+		width: 24px;
+		height: 24px;
+		border: none;
+		background: transparent;
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+		color: inherit;
+		opacity: .5;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+	}
+
+	.close-dialog .close-x:hover {
+		opacity: 1;
+		background: rgba(0,0,0,.06);
+	}
+
+	.close-dialog p {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.6;
+		letter-spacing: .04em;
+		padding-right: 1.5rem;
+	}
+
+	.close-dialog input {
+		width: 100%;
+		padding: .5rem .7rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: #fffdf8;
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		outline: none;
+	}
+
+	.close-dialog input:focus {
+		border-color: rgba(0,0,0,.35);
+	}
+
+	.close-dialog .dialog-btn {
+		padding: .45rem 1rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		font: inherit;
+		font-size: 13px;
+		letter-spacing: .05em;
+		cursor: pointer;
+		color: inherit;
+		align-self: flex-end;
+	}
+
+	.close-dialog .dialog-btn:hover {
+		background: rgba(0,0,0,.06);
+	}
+
+	/* ============ 删除已命名笔记的确认框 ============ */
+	.confirm-mask {
+		position: fixed;
+		inset: 0;
+		background: rgba(0,0,0,.32);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 210;
+		padding: 1rem;
+	}
+
+	.confirm-mask[hidden] { display: none; }
+
+	.confirm-dialog {
+		background: var(--paper);
+		border-radius: 12px;
+		padding: 1.2rem;
+		width: min(90vw, 340px);
+		display: flex;
+		flex-direction: column;
+		gap: .9rem;
+		box-shadow: 0 12px 36px rgba(0,0,0,.2);
+	}
+
+	.confirm-dialog p {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.6;
+		letter-spacing: .04em;
+	}
+
+	.confirm-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: .5rem;
+	}
+
+	.confirm-actions button {
+		padding: .45rem 1rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		font: inherit;
+		font-size: 13px;
+		letter-spacing: .05em;
+		cursor: pointer;
+		color: inherit;
+	}
+
+	.confirm-actions button:hover {
+		background: rgba(0,0,0,.06);
+	}
+
+	.confirm-actions button.danger {
+		border-color: rgba(150,40,30,.45);
+		color: #8a2a1e;
+	}
+
+	.confirm-actions button.danger:hover {
+		background: rgba(150,40,30,.08);
+	}
+
+	/* ============ 窄屏 ============ */
+	@media (max-width: 600px) {
+		.preview { padding: 1.2rem 1.2rem; }
+		.toolbar { padding: .45rem .7rem .45rem; }
+		.toolbar-foot .meta { display: none; }
+		.input-area { flex-basis: 25vh; padding: .5rem .7rem .65rem; }
+		#input { font-size: 14px; }
+	}
+</style>
+</head>
+<body>
+	<div class="app">
+		<!-- 页签栏：由 JS 渲染，末尾固定一个「＋」 -->
+		<nav class="tab-bar" id="tabBar"></nav>
+
+		<!-- 竖排预览区 -->
+		<main class="preview" id="preview"></main>
+
+		<!-- 调节条：两条滑块 + 字数/列数/保存提示 -->
+		<div class="toolbar">
+			<div class="controls">
+				<label>字号 <input type="range" id="fs" min="14" max="42" value="20"><output id="fsv">20</output></label>
+				<label>列距 <input type="range" id="lg" min="1.3" max="3" step="0.1" value="1.9"><output id="lgv">1.9</output></label>
+			</div>
+			<div class="toolbar-foot">
+				<span class="meta"><span id="count">0</span> 字 · <span id="cols">0</span> 列</span>
+				<span id="saved"></span>
+			</div>
+		</div>
+
+		<!-- 输入区：标题「輸入」+ 示例 / 清空 + textarea -->
+		<div class="input-area">
+			<div class="input-head">
+				<span class="title">輸入</span>
+				<div class="btns">
+					<button id="sample">示例</button>
+					<button id="clear">清空</button>
+				</div>
+			</div>
+			<textarea id="input" spellcheck="false"
+				placeholder="在此输入或粘贴文本，上方实时竖排。&#10;连续两个回车 = 新段落；单个回车 = 段内换行。&#10;段首缩进由行首空白决定。"></textarea>
+		</div>
+	</div>
+
+	<!-- 书籍选择面板：书籍列表 → 新建自由编辑 → 分割线 → 已命名列表 -->
+	<div class="picker-mask" id="pickerMask" hidden>
+		<div class="picker">
+			<h2>
+				<span>選擇書籍</span>
+				<button id="pickerClose">关闭</button>
+			</h2>
+			<input type="text" class="picker-search" id="pickerSearch" placeholder="搜索书名…" autocomplete="off">
+			<div class="picker-body">
+				<div class="picker-list" id="pickerList"></div>
+				<div class="picker-divider" id="pickerDivider" hidden></div>
+				<div class="picker-named" id="pickerNamed" hidden></div>
+			</div>
+		</div>
+	</div>
+
+	<!-- 关闭未命名标签时的询问框：可賦名暫存，或丟棄 -->
+	<div class="close-dialog-mask" id="closeDialogMask" hidden>
+		<div class="close-dialog">
+			<button class="close-x" id="closeDialogX" title="关闭">×</button>
+			<p>是否为此标签賦名？不賦名则内容将被丢弃。</p>
+			<input type="text" id="closeDialogInput" placeholder="在此賦名" autocomplete="off">
+			<button class="dialog-btn" id="closeDialogBtn">丟棄</button>
+		</div>
+	</div>
+
+	<!-- 删除已命名笔记时的二次确认框 -->
+	<div class="confirm-mask" id="deleteConfirmMask" hidden>
+		<div class="confirm-dialog">
+			<p>確定刪除「<span id="deleteName"></span>」？此操作不可撤銷。</p>
+			<div class="confirm-actions">
+				<button id="deleteCancel">取消</button>
+				<button id="deleteConfirm" class="danger">刪除</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- ============================================================
+	     书籍数据区
+	     顺序依《要略》所列二十篇，要略置末。
+	     把每篇正文粘贴到对应 <script> 标签内部即可。
+	     正文里不要出现 </script 这串字符。
+	     ============================================================ -->
+	<div id="book-data" hidden>
+
+		<script type="text/plain" id="book-yuandao" data-title="原道訓">
+原道訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-chuzhen" data-title="俶真訓">
+俶真訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-tianwen" data-title="天文訓">
+天文訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-zhuixing" data-title="墬形訓">
+墬形訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-shize" data-title="時則訓">
+時則訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-lanming" data-title="覽冥訓">
+覽冥訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-jingshen" data-title="精神訓">
+精神訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-benjing" data-title="本經訓">
+本經訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-zhushu" data-title="主術訓">
+主術訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-miucheng" data-title="繆稱訓">
+繆稱訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-qisu" data-title="齊俗訓">
+齊俗訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-daoying" data-title="道應訓">
+道應訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-fanlun" data-title="氾論訓">
+氾論訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-quanyan" data-title="詮言訓">
+詮言訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-binglue" data-title="兵略訓">
+兵略訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-shuoshan" data-title="說山訓">
+說山訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-shuolin" data-title="說林訓">
+說林訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-renjian" data-title="人閒訓">
+人閒訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-xiuwu" data-title="脩務訓">
+脩務訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-taizu" data-title="泰族訓">
+泰族訓
+-----
+淮南子
+
+...(内容略)...
+		</script>
+
+		<script type="text/plain" id="book-yaolue" data-title="諸訓二十篇要略">
+淮南子要略
+-----
+
+
+...(内容略)...
+		</script>
+
+	</div>
+
+<script>
+	/* ============================================================
+	   一、元素引用
+	   所有 DOM 句柄集中在此，避免散落的 getElementById。
+	   ============================================================ */
+	/**
+	 * 按 id 取 DOM 元素。
+	 * @param {string} id - 元素 id
+	 * @returns {HTMLElement|null} 对应元素，未找到时为 null
+	 */
+	const el = (id) => document.getElementById(id);
+
+	const tabBar    = el('tabBar');      // 页签栏容器
+	const preview   = el('preview');     // 竖排预览容器
+	const input     = el('input');       // 下方输入框
+	const fs        = el('fs');          // 字号滑块
+	const lg        = el('lg');          // 列距滑块
+	const fsv       = el('fsv');         // 字号数值显示
+	const lgv       = el('lgv');         // 列距数值显示
+	const countEl   = el('count');       // 字数统计
+	const colsEl    = el('cols');        // 列数统计
+	const savedEl   = el('saved');       // 保存提示
+
+	const pickerMask    = el('pickerMask');    // 选择面板遮罩
+	const pickerList    = el('pickerList');    // 书籍列表
+	const pickerClose   = el('pickerClose');   // 面板关闭按钮
+	const pickerSearch  = el('pickerSearch');  // 搜索框
+	const pickerDivider = el('pickerDivider'); // 书籍与已命名项之间的分割线
+	const pickerNamed   = el('pickerNamed');   // 已命名列表
+
+	const closeDialogMask  = el('closeDialogMask');  // 未命名关闭询问遮罩
+	const closeDialogX     = el('closeDialogX');     // 询问框右上角 ×
+	const closeDialogInput = el('closeDialogInput'); // 賦名输入框
+	const closeDialogBtn   = el('closeDialogBtn');   // 暫存 / 丟棄 按钮
+
+	const deleteConfirmMask = el('deleteConfirmMask'); // 删除确认遮罩
+	const deleteNameEl      = el('deleteName');        // 确认框中显示的名字
+	const deleteCancel      = el('deleteCancel');      // 取消删除
+	const deleteConfirm     = el('deleteConfirm');     // 确认删除
+
+	/* ============================================================
+	   二、存储键
+	   统一前缀 vertical-reader:，便于清理与迁移。
+	   ============================================================ */
+	const STORAGE_TABS        = 'vertical-reader:tabs';        // 页签列表（含类型与名字）
+	const STORAGE_ACTIVE      = 'vertical-reader:active';      // 当前激活页签 id
+	const STORAGE_CFG         = 'vertical-reader:settings';    // 字号与列距
+	const STORAGE_FREE_PREFIX = 'vertical-reader:free:';       // 各自由编辑页签正文前缀
+	const STORAGE_NAMED       = 'vertical-reader:named';       // 已命名项列表
+	const STORAGE_LEGACY_FREE = 'vertical-reader:text';        // 旧版单自由数据，迁移用
+
+	/* ============================================================
+	   三、存储封装
+	   localStorage 在隐私模式或被禁用时会抛错，这里统一吞掉，
+	   返回 null / false，让上层逻辑自然降级。
+	   ============================================================ */
+	const store = {
+		/**
+		 * 读取键值，失败时返回 null。
+		 * @param {string} key - 存储键
+		 * @returns {string|null} 值
+		 */
+		get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+
+		/**
+		 * 写入键值，失败时返回 false。
+		 * @param {string} key - 存储键
+		 * @param {string} val - 待写入的值
+		 * @returns {boolean} 是否写入成功
+		 */
+		set: (key, val) => { try { localStorage.setItem(key, val); return true; } catch { return false; } },
+
+		/**
+		 * 删除键，失败时静默忽略。
+		 * @param {string} key - 存储键
+		 * @returns {void}
+		 */
+		remove: (key) => { try { localStorage.removeItem(key); } catch {} }
+	};
+
+	/* ============================================================
+	   四、纯工具函数
+	   无副作用，输入决定输出，便于单独理解与测试。
+	   ============================================================ */
+
+	/**
+	 * 安全解析 JSON 字符串，失败时返回兜底值。
+	 * @param {string} raw - 待解析的 JSON 字符串
+	 * @param {*} fallback - 解析失败时返回的值
+	 * @returns {*} 解析结果或兜底值
+	 */
+	const parseJSON = (raw, fallback) => {
+		try { return JSON.parse(raw); } catch { return fallback; }
+	};
+
+	/**
+	 * 去掉字符串首尾空白。
+	 * @param {string} s - 原字符串
+	 * @returns {string} 去空白后的字符串
+	 */
+	const trim = (s) => s.replace(/^\s+|\s+$/g, '');
+
+	/**
+	 * 按连续两个回车切分自然段；单回车保留在段内。
+	 * 段首空白（用户输入的缩进）保留；段尾空白去掉。
+	 * @param {string} text - 原文
+	 * @returns {string[]} 段落数组
+	 */
+	const splitParagraphs = (text) => {
+		const t = text.replace(/[\s\u3000]+$/, '');
+		if (!t.trim()) return [];
+		return t.split(/\r?\n[ \t\u3000\u00a0]*\r?\n/).map(s => s.replace(/[\s\u3000]+$/, ''));
+	};
+
+	/**
+	 * 统计可见字符数，不计任何空白。
+	 * @param {string} text - 原文
+	 * @returns {number} 可见字符数
+	 */
+	const countVisibleChars = (text) => text.replace(/\s/g, '').length;
+
+	/**
+	 * 计算单段占用的列数：段内每一行算一列。
+	 * @param {string} para - 单段文本
+	 * @returns {number} 列数；空段返回 0
+	 */
+	const paraLineCount = (para) => (para === '' ? 0 : para.split(/\r?\n/).length);
+
+	/**
+	 * 计算全部段落合计占用的列数。
+	 * @param {string[]} paras - 段落数组
+	 * @returns {number} 总列数
+	 */
+	const countCols = (paras) => paras.reduce((sum, p) => sum + paraLineCount(p), 0);
+
+	/**
+	 * 依据行首空白推算缩进量（单位 em）。
+	 * 制表符 2em，全角空格 1em，其余空白 0.5em。
+	 * @param {string} whitespace - 行首连续空白
+	 * @returns {number} 缩进量（em）
+	 */
+	const computeIndent = (whitespace) => {
+		let em = 0;
+		for (const ch of whitespace) {
+			if (ch === '\t') em += 2;
+			else if (ch === '\u3000') em += 1;
+			else em += 0.5;
+		}
+		return em;
+	};
+
+	/**
+	 * 将段落数组转为竖排 DOM 片段。
+	 * 每个自然段包成 .para；段内每个逻辑行（\n 分隔）包成 .line，
+	 * 行首空白折算为 padding-inline-start 形成悬挂缩进。
+	 * 空段落/空行以零宽空格占位。
+	 * @param {string[]} paras - 段落数组
+	 * @returns {DocumentFragment} 含若干 .para 的片段
+	 */
+	const toTextFragment = (paras) => {
+		const frag = document.createDocumentFragment();
+
+		paras.forEach(para => {
+			const paraEl = document.createElement('div');
+			paraEl.className = 'para';
+
+			if (para === '') {
+				const lineEl = document.createElement('div');
+				lineEl.className = 'line';
+				lineEl.textContent = '\u200B';
+				paraEl.appendChild(lineEl);
+			} else {
+				para.split(/\r?\n/).forEach(line => {
+					const lineEl = document.createElement('div');
+					lineEl.className = 'line';
+
+					const m = line.match(/^[\s\u3000\u00a0]+/);
+					if (m) {
+						const indentEm = computeIndent(m[0]);
+						if (indentEm > 0) lineEl.style.paddingInlineStart = indentEm + 'em';
+						const rest = line.slice(m[0].length);
+						lineEl.textContent = rest === '' ? '\u200B' : rest;
+					} else {
+						lineEl.textContent = line === '' ? '\u200B' : line;
+					}
+
+					paraEl.appendChild(lineEl);
+				});
+			}
+
+			frag.appendChild(paraEl);
+		});
+
+		return frag;
+	};
+
+	/* ============================================================
+	   五、书籍数据
+	   从页面底部 type="text/plain" 的 script 标签读取，
+	   顺序即 DOM 顺序，也就是选择面板里的排列顺序。
+	   ============================================================ */
+	const books = {};
+	const bookOrder = [];
+	document.querySelectorAll('script[type="text/plain"][data-title]').forEach(src => {
+		const id = src.id.replace(/^book-/, '');
+		if (!id) return;
+		books[id] = {
+			title: src.dataset.title || id,
+			content: src.textContent.replace(/^\n+/, '').replace(/\s+$/, '')
+		};
+		bookOrder.push(id);
+	});
+
+	/**
+	 * 判断某 id 是否属于内嵌书籍。
+	 * @param {string} id - 页签 id
+	 * @returns {boolean} 是否属于内嵌书籍
+	 */
+	const isBookId = (id) => !!books[id];
+
+	/* ============================================================
+	   六、命名列表
+	   结构：[{ id, name }]，与页签是否打开无关。
+	   关闭已命名页签后内容仍保留，靠这份列表重新取回。
+	   ============================================================ */
+	/**
+	 * 读取已命名列表，过滤掉结构不完整的项。
+	 * @returns {{id: string, name: string}[]} 已命名项数组
+	 */
+	const getNamedList = () => {
+		const raw = parseJSON(store.get(STORAGE_NAMED) || '[]', []);
+		return Array.isArray(raw)
+			? raw.filter(n => n && n.id && typeof n.name === 'string')
+			: [];
+	};
+
+	/**
+	 * 将已命名列表写回存储。
+	 * @param {{id: string, name: string}[]} list - 完整的命名列表
+	 * @returns {void}
+	 */
+	const saveNamedList = (list) => store.set(STORAGE_NAMED, JSON.stringify(list));
+
+	/**
+	 * 有则更新名字，无则追加；返回新数组，不原地改。
+	 * @param {string} id - 项 id
+	 * @param {string} name - 显示名
+	 * @returns {void}
+	 */
+	const upsertNamed = (id, name) => {
+		const list = getNamedList();
+		const idx = list.findIndex(n => n.id === id);
+		const next = idx >= 0
+			? list.map((n, i) => (i === idx ? { id, name } : n))
+			: [...list, { id, name }];
+		saveNamedList(next);
+	};
+
+	/**
+	 * 从命名列表移除某一项。
+	 * @param {string} id - 待移除的 id
+	 * @returns {void}
+	 */
+	const removeNamed = (id) => saveNamedList(getNamedList().filter(n => n.id !== id));
+
+	/* ============================================================
+	   七、运行状态
+	   这些是真正可变的部分：页签、文本缓存、当前页签、两个对话框的目标 id。
+	   ============================================================ */
+	let tabs = [];          // [{ id, type: 'book' | 'free', name: string | null }]
+	let texts = {};         // id -> 当前文本
+	let activeId = null;    // 当前激活页签 id
+	let closingId = null;   // 正在询问是否命名的页签 id
+	let deletingNamedId = null; // 正在确认删除的已命名项 id
+
+	/**
+	 * 按 id 查找页签对象。
+	 * @param {string} id - 页签 id
+	 * @returns {{id: string, type: string, name: string|null}|null} 页签对象
+	 */
+	const findTab = (id) => tabs.find(t => t.id === id) || null;
+
+	/**
+	 * 取当前所有自由编辑页签。
+	 * @returns {{id: string, type: string, name: string|null}[]} 自由页签数组
+	 */
+	const freeTabs = () => tabs.filter(t => t.type === 'free');
+
+	/**
+	 * 生成自由编辑页签的默认名：按其在自由页签中的位置编号。
+	 * @param {string} id - 页签 id
+	 * @param {{id: string, type: string}[]} [tabList] - 页签列表，默认取当前 tabs
+	 * @returns {string} 形如「自由编辑 N」的默认名
+	 */
+	const autoName = (id, tabList = tabs) => {
+		const idx = tabList.filter(t => t.type === 'free').findIndex(t => t.id === id);
+		return idx >= 0 ? `自由编辑 ${idx + 1}` : '自由编辑';
+	};
+
+	/**
+	 * 页签的显示名：书籍带书名号，自由编辑用自定义名或默认编号。
+	 * @param {{id: string, type: string, name: string|null}} tab - 页签对象
+	 * @param {{id: string, type: string}[]} [tabList] - 页签列表，默认取当前 tabs
+	 * @returns {string} 展示用标题
+	 */
+	const displayTitle = (tab, tabList = tabs) => {
+		if (tab.type === 'book') return `«${books[tab.id].title}»`;
+		return tab.name || autoName(tab.id, tabList);
+	};
+
+	/**
+	 * 生成下一个未被占用的自由编辑 id。
+	 * @param {{id: string}[]} [tabList] - 页签列表，默认取当前 tabs
+	 * @param {string[]} [namedIds] - 已命名 id 列表，默认取当前命名列表
+	 * @returns {string} 形如「free-N」的新 id
+	 */
+	const nextFreeId = (tabList = tabs, namedIds = getNamedList().map(n => n.id)) => {
+		let n = 1;
+		while (tabList.some(t => t.id === 'free-' + n) || namedIds.includes('free-' + n)) n++;
+		return 'free-' + n;
+	};
+
+	/* ============================================================
+	   八、初始化
+	   读存储 → 归一化成新结构 → 确保至少一个自由页签 →
+	   迁移旧数据 → 加载文本 → 定激活页签。
+	   ============================================================ */
+	/**
+	 * 把旧版字符串数组或新版对象数组统一成页签对象数组。
+	 * @param {*} parsed - 从存储解析出的数据
+	 * @returns {{id: string, type: string, name: string|null}[]} 归一化后的页签数组
+	 */
+	const normalizeTabs = (parsed) => {
+		if (!Array.isArray(parsed) || parsed.length === 0) return [];
+
+		if (typeof parsed[0] === 'string') {
+			return parsed
+				.map(id => {
+					if (isBookId(id)) return { id, type: 'book', name: null };
+					if (/^free-\d+$/.test(id)) return { id, type: 'free', name: null };
+					return null;
+				})
+				.filter(Boolean);
+		}
+
+		return parsed
+			.filter(t => t && t.id && (t.type === 'book' || t.type === 'free'))
+			.filter(t => t.type !== 'book' || isBookId(t.id))
+			.map(t => ({ id: t.id, type: t.type, name: t.name || null }));
+	};
+
+	/**
+	 * 若一个自由页签都没有，补一个在最前面。
+	 * @param {{id: string, type: string, name: string|null}[]} tabList - 页签数组
+	 * @returns {{id: string, type: string, name: string|null}[]} 补全后的页签数组
+	 */
+	const ensureFreeTab = (tabList) => {
+		if (tabList.some(t => t.type === 'free')) return tabList;
+		return [{ id: nextFreeId(tabList), type: 'free', name: null }, ...tabList];
+	};
+
+	/**
+	 * 依据页签列表加载各自文本：书籍取内嵌内容，自由编辑取缓存。
+	 * @param {{id: string, type: string}[]} tabList - 页签数组
+	 * @returns {Record<string, string>} id → 文本
+	 */
+	const loadTexts = (tabList) => Object.fromEntries(
+		tabList.map(t => {
+			if (t.type === 'book') return [t.id, books[t.id] ? books[t.id].content : ''];
+			const saved = store.get(STORAGE_FREE_PREFIX + t.id);
+			return [t.id, saved != null ? saved : ''];
+		})
+	);
+
+	/**
+	 * 旧版单自由数据迁移到第一个自由页签，迁移后删除旧键。
+	 * @param {{id: string, type: string}[]} tabList - 页签数组
+	 * @returns {void}
+	 */
+	const migrateLegacyFree = (tabList) => {
+		const legacy = store.get(STORAGE_LEGACY_FREE);
+		if (legacy == null) return;
+		const firstFree = tabList.find(t => t.type === 'free');
+		if (firstFree && store.get(STORAGE_FREE_PREFIX + firstFree.id) == null) {
+			store.set(STORAGE_FREE_PREFIX + firstFree.id, legacy);
+		}
+		store.remove(STORAGE_LEGACY_FREE);
+	};
+
+	/**
+	 * 从存储还原页签、文本与激活页签，作为启动时的状态来源。
+	 * @returns {void}
+	 */
+	const initState = () => {
+		const parsed = parseJSON(store.get(STORAGE_TABS) || '[]', []);
+		const nextTabs = ensureFreeTab(normalizeTabs(parsed));
+
+		migrateLegacyFree(nextTabs);
+
+		tabs = nextTabs;
+		texts = loadTexts(tabs);
+
+		const savedActive = store.get(STORAGE_ACTIVE);
+		activeId = (savedActive && tabs.some(t => t.id === savedActive))
+			? savedActive
+			: tabs[0].id;
+	};
+
+	/* ============================================================
+	   九、持久化
+	   页签结构、激活页签、当前自由页签正文分别写回。
+	   书籍页签的正文不写回，始终以内嵌内容为准。
+	   ============================================================ */
+	/**
+	 * 把页签结构与激活页签写回存储。
+	 * @returns {void}
+	 */
+	const persistTabs = () => {
+		store.set(STORAGE_TABS, JSON.stringify(
+			tabs.map(t => ({ id: t.id, type: t.type, name: t.name }))
+		));
+		if (activeId) store.set(STORAGE_ACTIVE, activeId);
+		else store.remove(STORAGE_ACTIVE);
+	};
+
+	/**
+	 * 把输入框当前内容写入当前自由页签；书籍页签跳过。
+	 * @returns {void}
+	 */
+	const saveCurrentText = () => {
+		if (!activeId) return;
+		const tab = findTab(activeId);
+		if (!tab || tab.type === 'book') return;
+		texts[activeId] = input.value;
+		store.set(STORAGE_FREE_PREFIX + activeId, input.value);
+	};
+
+	/**
+	 * 保存指定自由页签的文本；若正是当前页签，先同步 input。
+	 * @param {string} id - 页签 id
+	 * @returns {void}
+	 */
+	const saveText = (id) => {
+		const tab = findTab(id);
+		if (!tab || tab.type === 'book') return;
+		if (activeId === id) texts[id] = input.value;
+		store.set(STORAGE_FREE_PREFIX + id, texts[id] != null ? texts[id] : '');
+	};
+
+	/* ============================================================
+	   十、只读与占位符
+	   书籍页签只读；自由编辑页签可写。
+	   ============================================================ */
+	/**
+	 * 根据当前页签类型设置输入框的只读状态。
+	 * @returns {void}
+	 */
+	const applyReadOnly = () => {
+		if (!activeId) { input.readOnly = true; return; }
+		const tab = findTab(activeId);
+		input.readOnly = !tab || tab.type === 'book';
+	};
+
+	/**
+	 * 根据当前页签类型更新输入框占位提示。
+	 * @returns {void}
+	 */
+	const updatePlaceholder = () => {
+		if (!activeId) {
+			input.placeholder = '点「＋」新建自由编辑。';
+			return;
+		}
+		const tab = findTab(activeId);
+		input.placeholder = (tab && tab.type === 'book')
+			? '当前为书籍页签，不可编辑。'
+			: '在此输入或粘贴文本，上方实时竖排。\n连续两个回车 = 新段落；单个回车 = 段内换行。\n段首缩进由行首空白决定。';
+	};
+
+	/* ============================================================
+	   十一、重命名
+	   只作用于自由编辑页签；改名同步进命名列表。
+	   ============================================================ */
+	/**
+	 * 给自由编辑页签改名，并同步进命名列表与存储。
+	 * @param {string} id - 页签 id
+	 * @param {string} newName - 新显示名
+	 * @returns {void}
+	 */
+	const renameTab = (id, newName) => {
+		const tab = findTab(id);
+		if (!tab || tab.type !== 'free') return;
+		tab.name = newName;
+		upsertNamed(id, newName);
+		saveText(id);
+		persistTabs();
+		renderTabs();
+		renderPickerIfOpen();
+	};
+
+	/**
+	 * 让页签文字进入 contenteditable 内联编辑；回车提交、Esc 取消。
+	 * @param {string} id - 页签 id
+	 * @param {HTMLElement} label - 页签名称元素
+	 * @returns {void}
+	 */
+	const startRename = (id, label) => {
+		if (label.isContentEditable) return;
+		const tab = findTab(id);
+		if (!tab || tab.type !== 'free') return;
+
+		const originalDisplay = label.textContent;
+		label.contentEditable = 'true';
+		label.spellcheck = false;
+		label.focus();
+
+		/* 全选原文字，方便直接覆盖 */
+		const range = document.createRange();
+		range.selectNodeContents(label);
+		const sel = window.getSelection();
+		sel.removeAllRanges();
+		sel.addRange(range);
+
+		let done = false; /* 防止 blur 与 Enter 重复提交 */
+
+		const finish = (commit) => {
+			if (done) return;
+			done = true;
+			label.contentEditable = 'false';
+			const newName = label.textContent.trim();
+			label.removeEventListener('blur', onBlur);
+			label.removeEventListener('keydown', onKey);
+
+			if (commit && newName && newName !== originalDisplay) {
+				renameTab(id, newName);
+			} else {
+				label.textContent = displayTitle(tab);
+			}
+		};
+
+		const onBlur = () => finish(true);
+		const onKey = (e) => {
+			if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+			else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+		};
+
+		label.addEventListener('blur', onBlur);
+		label.addEventListener('keydown', onKey);
+	};
+
+	/* ============================================================
+	   十二、页签渲染
+	   每次整体重建，末尾固定追加「＋」。
+	   点击已激活的自由编辑页签名称 → 进入改名；其余情况 → 切换。
+	   ============================================================ */
+	/**
+	 * 重建页签栏：左侧为页签，末尾固定一个「＋」。
+	 * @returns {void}
+	 */
+	const renderTabs = () => {
+		tabBar.replaceChildren();
+
+		tabs.forEach(tab => {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'tab' + (tab.id === activeId ? ' active' : '');
+
+			const label = document.createElement('span');
+			label.className = 'tab-label';
+			label.textContent = displayTitle(tab);
+
+			label.addEventListener('click', (e) => {
+				e.stopPropagation();
+				if (tab.id === activeId && tab.type === 'free') {
+					startRename(tab.id, label);
+				} else {
+					activate(tab.id);
+				}
+			});
+
+			btn.appendChild(label);
+
+			const close = document.createElement('span');
+			close.className = 'close';
+			close.textContent = '×';
+			close.title = '关闭页签';
+			close.addEventListener('click', (e) => {
+				e.stopPropagation();
+				closeTab(tab.id);
+			});
+			btn.appendChild(close);
+
+			btn.addEventListener('click', () => {
+				if (tab.id !== activeId) activate(tab.id);
+			});
+
+			tabBar.appendChild(btn);
+		});
+
+		// 「＋」按钮：打开选择面板
+		const add = document.createElement('button');
+		add.type = 'button';
+		add.className = 'tab-add';
+		add.textContent = '+';
+		add.title = '添加書籍 / 新建自由编辑';
+		add.addEventListener('click', openPicker);
+		tabBar.appendChild(add);
+	};
+
+	/* ============================================================
+	   十三、切换页签
+	   切走前先保存当前文本，再载入目标文本并重绘。
+	   ============================================================ */
+	/**
+	 * 切换激活页签：载入其文本、更新只读/占位、重绘。
+	 * @param {string} id - 目标页签 id
+	 * @returns {void}
+	 */
+	const switchTo = (id) => {
+		activeId = id;
+		const tab = findTab(id);
+		input.value = tab && texts[id] != null ? texts[id] : '';
+		applyReadOnly();
+		updatePlaceholder();
+		persistTabs();
+		renderTabs();
+		render();
+	};
+
+	/**
+	 * 激活指定页签；相同 id 不做处理，切走前先保存当前文本。
+	 * @param {string} id - 目标页签 id
+	 * @returns {void}
+	 */
+	const activate = (id) => {
+		if (id === activeId) return;
+		if (!findTab(id)) return;
+		saveCurrentText();
+		switchTo(id);
+		input.focus();
+	};
+
+	/* ============================================================
+	   十四、关闭页签
+	   书籍页签与已命名自由页签直接关闭；
+	   未命名自由页签弹询问框，可选择賦名暫存或丟棄。
+	   ============================================================ */
+	/**
+	 * 关闭页签。书籍与已命名页签直接关闭；未命名页签弹询问框。
+	 * @param {string} id - 页签 id
+	 * @returns {void}
+	 */
+	const closeTab = (id) => {
+		const tab = findTab(id);
+		if (!tab) return;
+
+		if (tab.type === 'book' || tab.name) {
+			removeTab(id);
+			return;
+		}
+
+		// 未命名：先保存当前内容，再弹询问
+		saveCurrentText();
+		closingId = id;
+		closeDialogInput.value = '';
+		updateCloseDialogBtn();
+		closeDialogMask.hidden = false;
+		closeDialogInput.focus();
+	};
+
+	/**
+	 * 询问框按钮文案随输入变化：有字为「暫存」，无字为「丟棄」。
+	 * @returns {void}
+	 */
+	const updateCloseDialogBtn = () => {
+		closeDialogBtn.textContent = closeDialogInput.value.trim() ? '暫存' : '丟棄';
+	};
+
+	/**
+	 * 从页签列表移除，必要时切到相邻页签并重绘。
+	 * @param {string} id - 页签 id
+	 * @returns {void}
+	 */
+	const removeTab = (id) => {
+		const idx = tabs.findIndex(t => t.id === id);
+		if (idx < 0) return;
+
+		if (activeId === id) saveCurrentText();
+
+		tabs.splice(idx, 1);
+
+		if (activeId === id) {
+			if (tabs.length === 0) {
+				activeId = null;
+				input.value = '';
+			} else {
+				activeId = tabs[Math.max(0, idx - 1)].id;
+				input.value = texts[activeId] != null ? texts[activeId] : '';
+			}
+		}
+
+		persistTabs();
+		applyReadOnly();
+		updatePlaceholder();
+		renderTabs();
+		render();
+		input.focus();
+	};
+
+	/**
+	 * 丟棄：删内容存储，再移除页签。
+	 * @param {string} id - 页签 id
+	 * @returns {void}
+	 */
+	const discardTab = (id) => {
+		store.remove(STORAGE_FREE_PREFIX + id);
+		delete texts[id];
+		removeTab(id);
+	};
+
+	/**
+	 * 暫存：先賦名入列表，再关闭页签（内容保留）。
+	 * @param {string} id - 页签 id
+	 * @param {string} name - 输入的名字
+	 * @returns {void}
+	 */
+	const saveAndCloseNamed = (id, name) => {
+		const tab = findTab(id);
+		if (!tab) return;
+		tab.name = name;
+		upsertNamed(id, name);
+		saveText(id);
+		removeTab(id);
+	};
+
+	/* ============================================================
+	   十五、删除已命名笔记
+	   先弹确认，确认后：移出命名列表 → 删内容 → 若正打开则一并移除。
+	   ============================================================ */
+	/**
+	 * 弹出删除确认框，记录待删 id 并显示其名字。
+	 * @param {string} id - 命名项 id
+	 * @returns {void}
+	 */
+	const askDeleteNamed = (id) => {
+		const named = getNamedList().find(n => n.id === id);
+		if (!named) return;
+		deletingNamedId = id;
+		deleteNameEl.textContent = named.name;
+		deleteConfirmMask.hidden = false;
+	};
+
+	/**
+	 * 取消删除：关闭确认框，不改变任何状态。
+	 * @returns {void}
+	 */
+	const cancelDeleteNamed = () => {
+		deletingNamedId = null;
+		deleteConfirmMask.hidden = true;
+	};
+
+	/**
+	 * 确认删除：移出命名列表、删内容；若正打开则一并移除并切换。
+	 * @returns {void}
+	 */
+	const confirmDeleteNamed = () => {
+		const id = deletingNamedId;
+		deletingNamedId = null;
+		deleteConfirmMask.hidden = true;
+		if (!id) return;
+
+		// 1. 移出命名列表
+		removeNamed(id);
+		// 2. 删掉内容存储
+		store.remove(STORAGE_FREE_PREFIX + id);
+		delete texts[id];
+
+		// 3. 若该标签正打开，直接从页签列表移除（不再回写内容）
+		const idx = tabs.findIndex(t => t.id === id);
+		if (idx >= 0) {
+			const wasActive = (activeId === id);
+			tabs.splice(idx, 1);
+
+			if (wasActive) {
+				if (tabs.length === 0) {
+					activeId = null;
+					input.value = '';
+				} else {
+					activeId = tabs[Math.max(0, idx - 1)].id;
+					input.value = texts[activeId] != null ? texts[activeId] : '';
+				}
+				applyReadOnly();
+				updatePlaceholder();
+				render();
+			}
+
+			persistTabs();
+			renderTabs();
+		}
+
+		renderPickerIfOpen();
+		flashSaved('已刪除');
+	};
+
+	/* ============================================================
+	   十六、打开书籍
+	   全站最多一个书籍页签：已有则原地替换，没有则追加。
+	   同一本再次点击只做激活。
+	   ============================================================ */
+	/**
+	 * 打开内嵌书籍：已有书籍页签则原地替换，否则追加。
+	 * @param {string} id - 书籍 id
+	 * @returns {void}
+	 */
+	const openBook = (id) => {
+		if (!isBookId(id)) return;
+		saveCurrentText();
+
+		const existingBook = tabs.find(t => t.type === 'book');
+
+		if (existingBook) {
+			if (existingBook.id === id) {
+				if (activeId !== id) switchTo(id);
+				closePicker();
+				return;
+			}
+			delete texts[existingBook.id];
+			existingBook.id = id;
+			existingBook.name = null;
+		} else {
+			tabs.push({ id, type: 'book', name: null });
+		}
+
+		texts[id] = books[id].content;
+		switchTo(id);
+		closePicker();
+		input.focus();
+	};
+
+	/* ============================================================
+	   十七、新建自由编辑
+	   每次分配一个未被占用的 free-N，追加到末尾。
+	   ============================================================ */
+	/**
+	 * 新建一个空白自由编辑页签并激活。
+	 * @returns {void}
+	 */
+	const openNewFreeTab = () => {
+		saveCurrentText();
+		const id = nextFreeId();
+		texts[id] = '';
+		store.set(STORAGE_FREE_PREFIX + id, '');
+		tabs.push({ id, type: 'free', name: null });
+		switchTo(id);
+		closePicker();
+		input.focus();
+	};
+
+	/* ============================================================
+	   十八、重新打开已命名项
+	   已打开则直接激活；未打开则取回内容、以原名重建页签。
+	   ============================================================ */
+	/**
+	 * 重新打开已命名项：已打开则激活，未打开则取回内容重建页签。
+	 * @param {string} namedId - 命名项 id
+	 * @returns {void}
+	 */
+	const reopenNamed = (namedId) => {
+		const named = getNamedList().find(n => n.id === namedId);
+		if (!named) return;
+
+		if (findTab(namedId)) {
+			saveCurrentText();
+			switchTo(namedId);
+			closePicker();
+			input.focus();
+			return;
+		}
+
+		saveCurrentText();
+		const content = store.get(STORAGE_FREE_PREFIX + namedId) || '';
+		tabs.push({ id: namedId, type: 'free', name: named.name });
+		texts[namedId] = content;
+		switchTo(namedId);
+		closePicker();
+		input.focus();
+	};
+
+	/* ============================================================
+	   十九、选择面板
+	   结构：书籍列表 → 新建自由编辑 → 分割线 → 已命名列表。
+	   分割线与已命名列表仅在存在命名项时出现。
+	   ============================================================ */
+	/**
+	 * 重建选择面板内容：书籍、新建自由编辑、已命名项与空结果提示。
+	 * @returns {void}
+	 */
+	const buildPickerList = () => {
+		pickerList.replaceChildren();
+
+		const currentBook = tabs.find(t => t.type === 'book');
+
+		// 书籍按钮：当前打开的那本高亮
+		bookOrder.forEach(id => {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.textContent = `«${books[id].title}»`;
+			if (currentBook && currentBook.id === id) btn.classList.add('opened');
+			btn.addEventListener('click', () => openBook(id));
+			pickerList.appendChild(btn);
+		});
+
+		// 新建自由编辑
+		const newFreeBtn = document.createElement('button');
+		newFreeBtn.type = 'button';
+		newFreeBtn.textContent = '＋ 新建自由编辑';
+		newFreeBtn.addEventListener('click', openNewFreeTab);
+		pickerList.appendChild(newFreeBtn);
+
+		// 空结果提示
+		const empty = document.createElement('div');
+		empty.className = 'picker-empty';
+		empty.textContent = '没有匹配的项';
+		empty.hidden = true;
+		pickerList.appendChild(empty);
+
+		// 已命名列表：主按钮 + 删除角标
+		const named = getNamedList();
+		if (named.length > 0) {
+			pickerDivider.hidden = false;
+			pickerNamed.hidden = false;
+			pickerNamed.replaceChildren();
+
+			named.forEach(item => {
+				const wrap = document.createElement('div');
+				wrap.className = 'named-item';
+
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'named-btn';
+				btn.textContent = item.name;
+				btn.title = item.name;
+				if (tabs.some(t => t.id === item.id)) btn.classList.add('opened');
+				btn.addEventListener('click', () => reopenNamed(item.id));
+				wrap.appendChild(btn);
+
+				const del = document.createElement('button');
+				del.type = 'button';
+				del.className = 'named-del';
+				del.textContent = '×';
+				del.title = '刪除';
+				del.addEventListener('click', (e) => {
+					e.stopPropagation(); /* 防止触发打开 */
+					askDeleteNamed(item.id);
+				});
+				wrap.appendChild(del);
+
+				pickerNamed.appendChild(wrap);
+			});
+		} else {
+			pickerDivider.hidden = true;
+			pickerNamed.hidden = true;
+			pickerNamed.replaceChildren();
+		}
+	};
+
+	/**
+	 * 按搜索词过滤书籍与已命名项；计数只算主按钮。
+	 * @returns {void}
+	 */
+	const filterPicker = () => {
+		const q = pickerSearch.value.trim();
+
+		let listShown = 0;
+		pickerList.querySelectorAll('button').forEach(btn => {
+			const hit = !q || btn.textContent.includes(q);
+			btn.hidden = !hit;
+			if (hit) listShown++;
+		});
+
+		let namedShown = 0;
+		pickerNamed.querySelectorAll('.named-item').forEach(item => {
+			const btn = item.querySelector('.named-btn');
+			const hit = !q || (btn && btn.textContent.includes(q));
+			item.hidden = !hit;
+			if (hit) namedShown++;
+		});
+
+		const hasNamed = getNamedList().length > 0;
+		const showNamed = hasNamed && (!q || namedShown > 0);
+		pickerDivider.hidden = !showNamed;
+		pickerNamed.hidden = !showNamed;
+
+		const emptyEl = pickerList.querySelector('.picker-empty');
+		if (emptyEl) emptyEl.hidden = (listShown + namedShown) > 0;
+	};
+
+	/**
+	 * 打开选择面板：重建内容、清空搜索、聚焦搜索框。
+	 * @returns {void}
+	 */
+	const openPicker = () => {
+		buildPickerList();
+		pickerSearch.value = '';
+		filterPicker();
+		pickerMask.hidden = false;
+		pickerSearch.focus();
+	};
+
+	/**
+	 * 关闭选择面板。
+	 * @returns {void}
+	 */
+	const closePicker = () => { pickerMask.hidden = true; };
+
+	/**
+	 * 命名列表变化时，若面板正开着就刷新。
+	 * @returns {void}
+	 */
+	const renderPickerIfOpen = () => {
+		if (!pickerMask.hidden) {
+			buildPickerList();
+			filterPicker();
+		}
+	};
+
+	/* ============================================================
+	   二十、渲染竖排
+	   规则：双回车 = 新段落（新 .para）；单回车 = 段内换行（新 .line）。
+	   段首缩进由行首空白决定，通过 padding-inline-start 传给整行的所有列。
+	   ============================================================ */
+	let raf = null;
+
+	/**
+	 * 用 requestAnimationFrame 合并多次渲染请求。
+	 * @returns {void}
+	 */
+	const scheduleRender = () => {
+		if (raf) return;
+		raf = requestAnimationFrame(() => { raf = null; render(); });
+	};
+
+	/**
+	 * 将输入框文本渲染成竖排；空文本则显示占位提示。
+	 * @returns {void}
+	 */
+	const render = () => {
+		const text = input.value;
+		preview.replaceChildren();
+
+		// 空文本：显示占位提示
+		if (!text.trim()) {
+			const p = document.createElement('p');
+			p.className = 'placeholder';
+			p.textContent = activeId
+				? '在下方输入文本，这里会实时显示竖排效果。'
+				: '点「＋」新建自由编辑后即可输入。';
+			preview.appendChild(p);
+			countEl.textContent = 0;
+			colsEl.textContent = 0;
+			return;
+		}
+
+		const paras = splitParagraphs(text);
+		preview.appendChild(toTextFragment(paras));
+		countEl.textContent = countVisibleChars(text);
+		colsEl.textContent = countCols(paras);
+
+		/* 新内容从最右端（开头）看起 */
+		preview.scrollLeft = 0;
+	};
+
+	/* ============================================================
+	   二十一、保存防抖
+	   输入停止 400ms 后落盘，避免每个按键都写 localStorage。
+	   ============================================================ */
+	let saveTimer = null;
+	let flashTimer = null;
+
+	/**
+	 * 输入停止 400ms 后落盘；仅对自由编辑页签有效。
+	 * @returns {void}
+	 */
+	const scheduleSave = () => {
+		if (!activeId) return;
+		const tab = findTab(activeId);
+		if (!tab || tab.type === 'book') return;
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(() => {
+			saveCurrentText();
+			flashSaved('已暫存');
+		}, 400);
+	};
+
+	/**
+	 * 右上角短暂显示保存状态。
+	 * @param {string} msg - 提示文字
+	 * @returns {void}
+	 */
+	const flashSaved = (msg) => {
+		savedEl.textContent = msg;
+		clearTimeout(flashTimer);
+		flashTimer = setTimeout(() => { savedEl.textContent = ''; }, 1400);
+	};
+
+	/* ============================================================
+	   二十二、滚轮映射
+	   竖排容器溢出的是横向，而滚轮是纵向的；
+	   先探测「向左滚」在本浏览器中的符号方向并缓存，再把 deltaY 映射过去。
+	   ============================================================ */
+	let scrollDir = 0;
+
+	/**
+	 * 探测并缓存本浏览器中「向左滚」对应的 scrollLeft 变化方向。
+	 * @returns {1|-1} 与 deltaY 相乘即得到 scrollLeft 增量
+	 */
+	const getScrollDir = () => {
+		if (scrollDir) return scrollDir;
+		const s = preview.scrollLeft;
+
+		if (preview.scrollWidth <= preview.clientWidth) return 1;
+
+		preview.scrollLeft = s + 5;
+		if (preview.scrollLeft !== s) { preview.scrollLeft = s; return (scrollDir = 1); }
+
+		preview.scrollLeft = s - 5;
+		if (preview.scrollLeft !== s) { preview.scrollLeft = s; return (scrollDir = -1); }
+
+		preview.scrollLeft = s;
+		return (scrollDir = 1);
+	};
+
+	preview.addEventListener('wheel', (e) => {
+		if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+		if (preview.scrollWidth <= preview.clientWidth) return;
+		e.preventDefault();
+		preview.scrollLeft += e.deltaY * getScrollDir();
+	}, { passive: false });
+
+	/* ============================================================
+	   二十三、调节控件
+	   字号、列距改 CSS 变量，并把设置写回。
+	   ============================================================ */
+	/**
+	 * 把当前字号与列距写回存储。
+	 * @returns {void}
+	 */
+	const saveSettings = () => {
+		store.set(STORAGE_CFG, JSON.stringify({ fontSize: fs.value, lineGap: lg.value }));
+	};
+
+	/**
+	 * 应用字号：更新 CSS 变量、数值显示与滑块位置。
+	 * @param {string|number} v - 字号（像素）
+	 * @returns {void}
+	 */
+	const applyFontSize = (v) => {
+		document.documentElement.style.setProperty('--font-size', v + 'px');
+		fsv.textContent = v;
+		fs.value = v;
+	};
+
+	/**
+	 * 应用列距：更新 CSS 变量、数值显示与滑块位置。
+	 * @param {string|number} v - 行高倍数
+	 * @returns {void}
+	 */
+	const applyLineGap = (v) => {
+		document.documentElement.style.setProperty('--line-gap', v);
+		lgv.textContent = v;
+		lg.value = v;
+	};
+
+	fs.addEventListener('input', () => { applyFontSize(fs.value); saveSettings(); });
+	lg.addEventListener('input', () => { applyLineGap(lg.value); saveSettings(); });
+
+	/* ============================================================
+	   二十四、示例与清空
+	   仅对自由编辑页签有效；书籍页签只提示，不改内容。
+	   ============================================================ */
+	const SAMPLE = `夫道者，覆天載地，廓四方，柝八極，高不可際，深不可測，包裹天地，稟授無形；原流泉浡，沖而徐盈；混混滑滑，濁而徐清。
+
+泰古二皇，得道之柄，立於中央。神與化遊，以撫四方。
+
+人生而靜，天之性也；感而後動，性之害也；物至而神應，知之動也。`;
+
+	el('sample').addEventListener('click', () => {
+		const tab = activeId ? findTab(activeId) : null;
+		if (!tab || tab.type === 'book') { flashSaved('书籍页签不可编辑'); return; }
+		input.value = SAMPLE;
+		texts[activeId] = SAMPLE;
+		render();
+		saveCurrentText();
+		flashSaved('已写入示例');
+		input.focus();
+	});
+
+	el('clear').addEventListener('click', () => {
+		const tab = activeId ? findTab(activeId) : null;
+		if (!tab || tab.type === 'book') { flashSaved('书籍页签不可编辑'); return; }
+		if (input.value && !confirm('清空当前文本？此操作不可撤销。')) return;
+		input.value = '';
+		texts[activeId] = '';
+		store.set(STORAGE_FREE_PREFIX + activeId, '');
+		render();
+		flashSaved('已清空');
+		input.focus();
+	});
+
+	/* ============================================================
+	   二十五、输入与卸载
+	   输入时更新缓存并触发渲染与防抖保存；
+	   关闭页面前若仍有未落盘的防抖任务，立即保存。
+	   ============================================================ */
+	input.addEventListener('input', () => {
+		if (!activeId) return;
+		const tab = findTab(activeId);
+		if (!tab || tab.type === 'book') return;
+		texts[activeId] = input.value;
+		scheduleRender();
+		scheduleSave();
+	});
+
+	window.addEventListener('beforeunload', () => {
+		if (!saveTimer) return;
+		clearTimeout(saveTimer);
+		saveCurrentText();
+	});
+
+	/* ============================================================
+	   二十六、选择面板事件
+	   ============================================================ */
+	pickerClose.addEventListener('click', closePicker);
+	pickerMask.addEventListener('click', (e) => {
+		if (e.target === pickerMask) closePicker();
+	});
+	pickerSearch.addEventListener('input', filterPicker);
+
+	/* ============================================================
+	   二十七、关闭询问框事件
+	   右上角 × 或点遮罩 = 只关闭提示，不关页签；
+	   按钮 = 按输入框内容 暫存 或 丟棄。
+	   ============================================================ */
+	closeDialogInput.addEventListener('input', updateCloseDialogBtn);
+
+	closeDialogBtn.addEventListener('click', () => {
+		const name = closeDialogInput.value.trim();
+		const id = closingId;
+		closingId = null;
+		closeDialogMask.hidden = true;
+		if (!id || !findTab(id)) return;
+		if (name) saveAndCloseNamed(id, name);
+		else discardTab(id);
+	});
+
+	closeDialogX.addEventListener('click', () => {
+		closingId = null;
+		closeDialogMask.hidden = true;
+		input.focus();
+	});
+
+	closeDialogMask.addEventListener('click', (e) => {
+		if (e.target !== closeDialogMask) return;
+		closingId = null;
+		closeDialogMask.hidden = true;
+		input.focus();
+	});
+
+	/* ============================================================
+	   二十八、删除确认框事件
+	   ============================================================ */
+	deleteCancel.addEventListener('click', cancelDeleteNamed);
+	deleteConfirm.addEventListener('click', confirmDeleteNamed);
+	deleteConfirmMask.addEventListener('click', (e) => {
+		if (e.target === deleteConfirmMask) cancelDeleteNamed();
+	});
+
+	/* ============================================================
+	   二十九、启动
+	   先恢复字号与列距，再初始化页签与文本，最后首绘。
+	   ============================================================ */
+	(() => {
+		const cfgRaw = store.get(STORAGE_CFG);
+		if (!cfgRaw) return;
+		const cfg = parseJSON(cfgRaw, null);
+		if (!cfg) return;
+		if (cfg.fontSize) applyFontSize(String(cfg.fontSize));
+		if (cfg.lineGap)  applyLineGap(String(cfg.lineGap));
+	})();
+
+	initState();
+
+	input.value = activeId && texts[activeId] != null ? texts[activeId] : '';
+	applyReadOnly();
+	updatePlaceholder();
+	renderTabs();
+	render();
+</script>
+</body>
+</html>
