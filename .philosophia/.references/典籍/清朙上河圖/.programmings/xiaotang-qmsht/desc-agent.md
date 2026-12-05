@@ -1,5 +1,5 @@
 ---
-model: qwen-X
+model-from: qwen-Go-0.5x
 ---
 
 # — 1 —
