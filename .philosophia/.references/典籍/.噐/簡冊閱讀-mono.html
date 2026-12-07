@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>簡冊閱讀</title>
 <style>
-	/* ============ 主题变量：字号、列距、纸色、墨色、分隔线 ============ */
+	/* ============ 主题变量：字号、列距、字距、纸色、墨色、分隔线 ============ */
 	:root {
 		--font-size: 20px;
 		--line-gap: 1.9;
+		--letter-gap: .06em;
 		--paper: #f4efe4;
 		--panel: #efe8da;
 		--ink: #26221d;
@@ -40,15 +41,22 @@
 		height: 100dvh;
 	}
 
-	/* ============ 顶部页签栏 ============ */
-	.tab-bar {
+	/* ============ 顶部栏：页签 + 右侧操作按钮 ============ */
+	.top-bar {
 		flex: 0 0 auto;
+		display: flex;
+		align-items: stretch;
+		background: var(--panel);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.tab-bar {
+		flex: 1 1 auto;
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: .35rem;
 		padding: .35rem .7rem;
-		background: var(--panel);
-		border-bottom: 1px solid var(--line);
 		overflow-x: auto;
 		overflow-y: hidden;
 		white-space: nowrap;
@@ -59,6 +67,42 @@
 	.tab-bar::-webkit-scrollbar-thumb {
 		background: rgba(0,0,0,.15);
 		border-radius: 3px;
+	}
+
+	.top-actions {
+		flex: 0 0 auto;
+		display: flex;
+		align-items: center;
+		gap: .3rem;
+		padding: 0 .6rem;
+		border-left: 1px solid var(--line);
+	}
+
+	.top-btn {
+		font: inherit;
+		font-size: 12px;
+		letter-spacing: .04em;
+		padding: .24rem .6rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background .15s;
+	}
+
+	.top-btn:hover { background: rgba(0,0,0,.05); }
+
+	.top-btn-icon {
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border-radius: 50%;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 14px;
 	}
 
 	.tab {
@@ -139,7 +183,7 @@
 		text-orientation: mixed;    /* 中文直立，西文旋转 */
 		font-size: var(--font-size);
 		line-height: var(--line-gap);
-		letter-spacing: .06em;
+		letter-spacing: var(--letter-gap);
 		background: var(--paper);
 	}
 
@@ -153,7 +197,7 @@
 	/* 逻辑行：竖排下所有自动换出的列共享同一 padding，形成悬挂缩进 */
 	.preview .line {
 		margin: 0;
-		text-align: justify;
+		text-align: start;
 		white-space: pre-wrap;
 	}
 
@@ -169,22 +213,81 @@
 		border-radius: 5px;
 	}
 
-	/* ============ 中间：调节条（两条滑块 + 状态行） ============ */
+	/* ============ 中间：状态行 + 可展开的调节抽屉 ============ */
 	.toolbar {
 		flex: 0 0 auto;
 		display: flex;
 		flex-direction: column;
-		gap: .4rem;
-		padding: .55rem 1rem .55rem;
+		padding: .45rem 1rem .5rem;
 		background: var(--panel);
 		border-top: 1px solid var(--line);
 		border-bottom: 1px solid var(--line);
+		position: relative;   /* 抽屉绝对定位的参照 */
 	}
+
+	/* 三列：左字数、中按钮、右保存提示；按钮精确居中 */
+	.toolbar-foot {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		font-size: 12px;
+		letter-spacing: .05em;
+		min-height: 1.4em;
+	}
+
+	.toolbar-foot .meta {
+		justify-self: start;
+		opacity: .55;
+		white-space: nowrap;
+	}
+
+	#saved {
+		justify-self: end;
+		color: #6b5d43;
+		transition: opacity .3s;
+		white-space: nowrap;
+	}
+
+	/* 抽屉开关按钮：中间那个小胶囊 */
+	.drawer-toggle {
+		justify-self: center;
+		font: inherit;
+		font-size: 12px;
+		letter-spacing: .05em;
+		padding: .2rem .7rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background .15s;
+	}
+
+	.drawer-toggle:hover { background: rgba(0,0,0,.05); }
+
+	/* 抽屉：绝对定位到工具栏下方，向下展开覆盖输入框 */
+	.drawer {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		right: 0;
+		background: var(--panel);
+		border-bottom: 1px solid var(--line);
+		box-shadow: 0 8px 16px rgba(0,0,0,.1);
+		max-height: 0;
+		overflow: hidden;
+		transition: max-height .22s ease;
+		z-index: 20;
+	}
+
+	.drawer.open { max-height: 180px; }
 
 	.controls {
 		display: flex;
 		flex-direction: column;
 		gap: .3rem;
+		padding: .5rem 1rem .6rem;
 		font-size: 13px;
 		opacity: .9;
 	}
@@ -205,23 +308,6 @@
 		width: 2.6em;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.toolbar-foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		font-size: 12px;
-		letter-spacing: .05em;
-		min-height: 1.2em;
-	}
-
-	.toolbar-foot .meta { opacity: .55; white-space: nowrap; }
-
-	#saved {
-		color: #6b5d43;
-		transition: opacity .3s;
-		white-space: nowrap;
 	}
 
 	/* ============ 下方：输入区 ============ */
@@ -618,10 +704,173 @@
 		background: rgba(150,40,30,.08);
 	}
 
+	/* ============ 字体弹框 / 关于弹框（共用） ============ */
+	.dialog-mask {
+		position: fixed;
+		inset: 0;
+		background: rgba(0,0,0,.32);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 300;
+		padding: 1rem;
+	}
+
+	.dialog-mask[hidden] { display: none; }
+
+	.dialog-box {
+		background: var(--paper);
+		border-radius: 12px;
+		padding: 1.2rem;
+		width: min(90vw, 380px);
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: .8rem;
+		box-shadow: 0 12px 36px rgba(0,0,0,.2);
+	}
+
+	.dialog-box h3 {
+		margin: 0;
+		font-size: 15px;
+		font-weight: 500;
+		letter-spacing: .12em;
+		padding-right: 2rem;
+	}
+
+	.dialog-x {
+		position: absolute;
+		top: .5rem;
+		right: .6rem;
+		width: 24px;
+		height: 24px;
+		border: none;
+		background: transparent;
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+		color: inherit;
+		opacity: .5;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+	}
+
+	.dialog-x:hover { opacity: 1; background: rgba(0,0,0,.06); }
+
+	.font-load-btn {
+		font: inherit;
+		font-size: 13px;
+		padding: .55rem .8rem;
+		border: 1px dashed rgba(0,0,0,.28);
+		border-radius: 8px;
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+		transition: background .15s;
+	}
+
+	.font-load-btn:hover { background: rgba(0,0,0,.05); }
+
+	.font-select-wrap {
+		position: relative;
+	}
+
+	.font-select-btn {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font: inherit;
+		font-size: 13px;
+		padding: .5rem .7rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: #fffdf8;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.font-select-btn .arrow { opacity: .5; font-size: 11px; }
+
+	.font-dropdown {
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		right: 0;
+		background: #fffdf8;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		box-shadow: 0 8px 24px rgba(0,0,0,.12);
+		max-height: 220px;
+		overflow-y: auto;
+		z-index: 10;
+	}
+
+	.font-dropdown[hidden] { display: none; }
+
+	.font-option {
+		display: flex;
+		align-items: center;
+		gap: .4rem;
+		padding: .45rem .7rem;
+		font-size: 13px;
+		cursor: pointer;
+		border-bottom: 1px solid rgba(0,0,0,.05);
+	}
+
+	.font-option:last-child { border-bottom: none; }
+
+	.font-option:hover { background: #f7f1e5; }
+
+	.font-option.active { background: #f2ead8; }
+
+	.font-option .name {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.font-option .del {
+		flex: 0 0 auto;
+		width: 20px;
+		height: 20px;
+		border: none;
+		background: transparent;
+		color: inherit;
+		font-size: 14px;
+		line-height: 1;
+		cursor: pointer;
+		opacity: .38;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
+	}
+
+	.font-option .del:hover { opacity: 1; background: rgba(0,0,0,.08); }
+
+	.about-body {
+		font-size: 13px;
+		line-height: 1.75;
+		letter-spacing: .04em;
+		display: flex;
+		flex-direction: column;
+		gap: .45rem;
+	}
+
+	.about-body p { margin: 0; }
+
+	.about-body .muted { opacity: .55; font-size: 12px; }
+
 	/* ============ 窄屏 ============ */
 	@media (max-width: 600px) {
 		.preview { padding: 1.2rem 1.2rem; }
-		.toolbar { padding: .45rem .7rem .45rem; }
+		.toolbar { padding: .4rem .7rem .45rem; }
 		.toolbar-foot .meta { display: none; }
 		.input-area { flex-basis: 25vh; padding: .5rem .7rem .65rem; }
 		#input { font-size: 14px; }
@@ -630,21 +879,33 @@
 </head>
 <body>
 	<div class="app">
-		<!-- 页签栏：由 JS 渲染，末尾固定一个「＋」 -->
-		<nav class="tab-bar" id="tabBar"></nav>
+		<!-- 顶部栏：页签栏 + 右侧「字體」「關於」 -->
+		<div class="top-bar">
+			<nav class="tab-bar" id="tabBar"></nav>
+			<div class="top-actions">
+				<button id="fontBtn" class="top-btn" type="button">字體</button>
+				<button id="aboutBtn" class="top-btn top-btn-icon" type="button" title="關於">ⓘ</button>
+			</div>
+		</div>
 
 		<!-- 竖排预览区 -->
 		<main class="preview" id="preview"></main>
 
-		<!-- 调节条：两条滑块 + 字数/列数/保存提示 -->
+		<!-- 状态行 + 向下覆盖的抽屉 -->
 		<div class="toolbar">
-			<div class="controls">
-				<label>字号 <input type="range" id="fs" min="14" max="42" value="20"><output id="fsv">20</output></label>
-				<label>列距 <input type="range" id="lg" min="1.3" max="3" step="0.1" value="1.9"><output id="lgv">1.9</output></label>
-			</div>
 			<div class="toolbar-foot">
 				<span class="meta"><span id="count">0</span> 字 · <span id="cols">0</span> 列</span>
+				<button id="drawerToggle" class="drawer-toggle" type="button">調節 ▾</button>
 				<span id="saved"></span>
+			</div>
+			<div class="drawer" id="drawer">
+				<div class="drawer-inner">
+					<div class="controls">
+						<label>字号 <input type="range" id="fs" min="14" max="42" value="20"><output id="fsv">20</output></label>
+						<label>列距 <input type="range" id="lg" min="1.3" max="3" step="0.1" value="1.9"><output id="lgv">1.9</output></label>
+						<label>字距 <input type="range" id="ls" min="0" max="0.4" step="0.01" value="0.06"><output id="lsv">0.06</output></label>
+					</div>
+				</div>
 			</div>
 		</div>
 
@@ -695,6 +956,36 @@
 			<div class="confirm-actions">
 				<button id="deleteCancel">取消</button>
 				<button id="deleteConfirm" class="danger">刪除</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- 字体弹框：载入字体 + 选择字体 -->
+	<div class="dialog-mask" id="fontDialogMask" hidden>
+		<div class="dialog-box">
+			<button class="dialog-x" id="fontDialogX" type="button" title="关闭">×</button>
+			<h3>字體</h3>
+			<button class="font-load-btn" id="loadFontBtn" type="button">載入字體</button>
+			<div class="font-select-wrap">
+				<button class="font-select-btn" id="fontSelectBtn" type="button">
+					<span id="fontSelectLabel">默認字體</span>
+					<span class="arrow">▾</span>
+				</button>
+				<div class="font-dropdown" id="fontDropdown" hidden></div>
+			</div>
+		</div>
+	</div>
+
+	<!-- 关于弹框 -->
+	<div class="dialog-mask" id="aboutMask" hidden>
+		<div class="dialog-box">
+			<button class="dialog-x" id="aboutX" type="button" title="关闭">×</button>
+			<h3>簡冊閱讀</h3>
+			<div class="about-body">
+				<p>豎排文本閱讀器。單一檔案，所見即所得。</p>
+				<p>以簡冊為名，取古書竹簡成冊之意。</p>
+				<p>文本暫存於本地，不出本機。</p>
+				<p class="muted">版本 1.0</p>
 			</div>
 		</div>
 	</div>
@@ -2553,51 +2844,86 @@ URN: ctp:huainanzi/yao-lve
 	 */
 	const el = (id) => document.getElementById(id);
 
-	const tabBar    = el('tabBar');      // 页签栏容器
-	const preview   = el('preview');     // 竖排预览容器
-	const input     = el('input');       // 下方输入框
-	const fs        = el('fs');          // 字号滑块
-	const lg        = el('lg');          // 列距滑块
-	const fsv       = el('fsv');         // 字号数值显示
-	const lgv       = el('lgv');         // 列距数值显示
-	const countEl   = el('count');       // 字数统计
-	const colsEl    = el('cols');        // 列数统计
-	const savedEl   = el('saved');       // 保存提示
+	const tabBar    = el('tabBar');      /* 页签栏容器 */
+	const preview   = el('preview');     /* 竖排预览容器 */
+	const input     = el('input');       /* 下方输入框 */
+	const fs        = el('fs');          /* 字号滑块 */
+	const lg        = el('lg');          /* 列距滑块 */
+	const ls        = el('ls');          /* 字距滑块 */
+	const fsv       = el('fsv');         /* 字号数值显示 */
+	const lgv       = el('lgv');         /* 列距数值显示 */
+	const lsv       = el('lsv');         /* 字距数值显示 */
+	const countEl   = el('count');       /* 字数统计 */
+	const colsEl    = el('cols');        /* 列数统计 */
+	const savedEl   = el('saved');       /* 保存提示 */
+	const drawer        = el('drawer');        /* 调节抽屉 */
+	const drawerToggle  = el('drawerToggle');  /* 抽屉开关按钮 */
 
-	const pickerMask    = el('pickerMask');    // 选择面板遮罩
-	const pickerList    = el('pickerList');    // 书籍列表
-	const pickerClose   = el('pickerClose');   // 面板关闭按钮
-	const pickerSearch  = el('pickerSearch');  // 搜索框
-	const pickerDivider = el('pickerDivider'); // 书籍与已命名项之间的分割线
-	const pickerNamed   = el('pickerNamed');   // 已命名列表
+	const fontBtn       = el('fontBtn');       /* 顶部「字體」按钮 */
+	const aboutBtn      = el('aboutBtn');      /* 顶部「關於」按钮 */
+	const fontDialogMask = el('fontDialogMask'); /* 字体弹框遮罩 */
+	const fontDialogX    = el('fontDialogX');    /* 字体弹框关闭 */
+	const loadFontBtn    = el('loadFontBtn');    /* 载入字体按钮 */
+	const fontSelectBtn  = el('fontSelectBtn');  /* 下拉触发器 */
+	const fontSelectLabel = el('fontSelectLabel'); /* 下拉按钮上的当前字体名 */
+	const fontDropdown   = el('fontDropdown');   /* 下拉列表容器 */
+	const aboutMask      = el('aboutMask');      /* 关于弹框遮罩 */
+	const aboutX         = el('aboutX');         /* 关于弹框关闭 */
 
-	const closeDialogMask  = el('closeDialogMask');  // 未命名关闭询问遮罩
-	const closeDialogX     = el('closeDialogX');     // 询问框右上角 ×
-	const closeDialogInput = el('closeDialogInput'); // 賦名输入框
-	const closeDialogBtn   = el('closeDialogBtn');   // 暫存 / 丟棄 按钮
+	const pickerMask    = el('pickerMask');    /* 选择面板遮罩 */
+	const pickerList    = el('pickerList');    /* 书籍列表 */
+	const pickerClose   = el('pickerClose');   /* 面板关闭按钮 */
+	const pickerSearch  = el('pickerSearch');  /* 搜索框 */
+	const pickerDivider = el('pickerDivider'); /* 书籍与已命名项之间的分割线 */
+	const pickerNamed   = el('pickerNamed');   /* 已命名列表 */
 
-	const deleteConfirmMask = el('deleteConfirmMask'); // 删除确认遮罩
-	const deleteNameEl      = el('deleteName');        // 确认框中显示的名字
-	const deleteCancel      = el('deleteCancel');      // 取消删除
-	const deleteConfirm     = el('deleteConfirm');     // 确认删除
+	const closeDialogMask  = el('closeDialogMask');  /* 未命名关闭询问遮罩 */
+	const closeDialogX     = el('closeDialogX');     /* 询问框右上角 × */
+	const closeDialogInput = el('closeDialogInput'); /* 賦名输入框 */
+	const closeDialogBtn   = el('closeDialogBtn');   /* 暫存 / 丟棄 按钮 */
+
+	const deleteConfirmMask = el('deleteConfirmMask'); /* 删除确认遮罩 */
+	const deleteNameEl      = el('deleteName');        /* 确认框中显示的名字 */
+	const deleteCancel      = el('deleteCancel');      /* 取消删除 */
+	const deleteConfirm     = el('deleteConfirm');     /* 确认删除 */
 
 	/* ============================================================
 	   二、存储键
 	   统一前缀 vertical-reader:，便于清理与迁移。
+	   浏览器与 Tauri 共用同一套键名。
 	   ============================================================ */
-	const STORAGE_TABS        = 'vertical-reader:tabs';        // 页签列表（含类型与名字）
-	const STORAGE_ACTIVE      = 'vertical-reader:active';      // 当前激活页签 id
-	const STORAGE_CFG         = 'vertical-reader:settings';    // 字号与列距
-	const STORAGE_FREE_PREFIX = 'vertical-reader:free:';       // 各自由编辑页签正文前缀
-	const STORAGE_NAMED       = 'vertical-reader:named';       // 已命名项列表
-	const STORAGE_LEGACY_FREE = 'vertical-reader:text';        // 旧版单自由数据，迁移用
+	const STORAGE_TABS        = 'vertical-reader:tabs';        /* 页签列表（含类型与名字） */
+	const STORAGE_ACTIVE      = 'vertical-reader:active';      /* 当前激活页签 id */
+	const STORAGE_CFG         = 'vertical-reader:settings';    /* 字号、列距、字距 */
+	const STORAGE_FREE_PREFIX = 'vertical-reader:free:';       /* 各自由编辑页签正文前缀 */
+	const STORAGE_NAMED       = 'vertical-reader:named';       /* 已命名项列表 */
+	const STORAGE_LEGACY_FREE = 'vertical-reader:text';        /* 旧版单自由数据，迁移用 */
+	const STORAGE_FONTS       = 'vertical-reader:fonts';       /* 已上传字体元数据 */
+	const STORAGE_FONT_ACTIVE = 'vertical-reader:font-active'; /* 当前选中字体 id */
 
 	/* ============================================================
-	   三、存储封装
-	   localStorage 在隐私模式或被禁用时会抛错，这里统一吞掉，
-	   返回 null / false，让上层逻辑自然降级。
+	   三、存储适配层
+	   同一份 HTML 要同时服务浏览器与 Tauri：
+	   浏览器用 localStorage；Tauri 用 appDataDir 下的 JSON 文件。
+	   对外统一暴露 get / set / remove / init / flush，上层不感知差异。
 	   ============================================================ */
-	const store = {
+
+	/**
+	 * 判断当前是否运行在 Tauri 环境中。
+	 * 需要 tauri.conf.json 开启 withGlobalTauri，否则全局对象不存在。
+	 * @returns {boolean} 是否存在 Tauri 注入的 fs 与 path API
+	 */
+	const isTauri = () =>
+		typeof window !== 'undefined' &&
+		!!window.__TAURI__ &&
+		!!window.__TAURI__.fs &&
+		!!window.__TAURI__.path;
+
+	/**
+	 * 浏览器环境下的存储实现：直接读写 localStorage。
+	 * init 与 flush 为空操作，仅用于对齐接口。
+	 */
+	const browserStorage = {
 		/**
 		 * 读取键值，失败时返回 null。
 		 * @param {string} key - 存储键
@@ -2618,8 +2944,266 @@ URN: ctp:huainanzi/yao-lve
 		 * @param {string} key - 存储键
 		 * @returns {void}
 		 */
-		remove: (key) => { try { localStorage.removeItem(key); } catch {} }
+		remove: (key) => { try { localStorage.removeItem(key); } catch {} },
+
+		/**
+		 * 浏览器环境下无需初始化。
+		 * @returns {Promise<void>}
+		 */
+		init: async () => {},
+
+		/**
+		 * 浏览器环境下无需冲刷。
+		 * @returns {Promise<void>}
+		 */
+		flush: async () => {}
 	};
+
+	/**
+	 * 创建 Tauri 环境下的存储实现。
+	 * 启动时一次性把 appDataDir/storage.json 读入内存；
+	 * 之后 get / set / remove 都同步操作内存，变更后防抖异步写回文件。
+	 * 这样对上层保持与 localStorage 相同的同步接口。
+	 */
+	const createTauriStorage = () => {
+		const data = Object.create(null);   /* 内存镜像：键 -> 字符串值 */
+		let filePath = null;                /* 落盘文件的绝对路径，init 后确定 */
+		let writeTimer = null;              /* 防抖计时器 */
+		let writing = false;                /* 是否正在写盘，防止并发 */
+		let dirty = false;                  /* 是否有未落盘的变更 */
+
+		/**
+		 * 立即尝试把内存镜像写入文件。
+		 * 若正在写盘则跳过；写完后若仍有新变更，会再写一次。
+		 * @returns {Promise<void>}
+		 */
+		const tryFlush = async () => {
+			if (writing || !dirty || !filePath) return;
+			writing = true;
+			dirty = false;
+			try {
+				await window.__TAURI__.fs.writeTextFile(filePath, JSON.stringify(data));
+			} catch {
+				/* 写入失败时静默忽略，数据仍在内存中，下次变更会再试 */
+			}
+			writing = false;
+			if (dirty) tryFlush();
+		};
+
+		/**
+		 * 标记有变更，并在 400ms 后触发写盘。
+		 * @returns {void}
+		 */
+		const scheduleFlush = () => {
+			dirty = true;
+			clearTimeout(writeTimer);
+			writeTimer = setTimeout(tryFlush, 400);
+		};
+
+		return {
+			/**
+			 * 读取键值，失败时返回 null。
+			 * @param {string} key - 存储键
+			 * @returns {string|null} 值
+			 */
+			get: (key) => (key in data ? data[key] : null),
+
+			/**
+			 * 写入键值：更新内存并安排写盘。
+			 * @param {string} key - 存储键
+			 * @param {string} val - 待写入的值
+			 * @returns {boolean} 恒为 true，表示已接受写入
+			 */
+			set: (key, val) => {
+				data[key] = String(val);
+				scheduleFlush();
+				return true;
+			},
+
+			/**
+			 * 删除键：从内存移除并安排写盘。
+			 * @param {string} key - 存储键
+			 * @returns {void}
+			 */
+			remove: (key) => {
+				delete data[key];
+				scheduleFlush();
+			},
+
+			/**
+			 * 确定文件路径并把已有内容读入内存。
+			 * 文件不存在或解析失败时视为首次启动，内存保持为空。
+			 * @returns {Promise<void>}
+			 */
+			init: async () => {
+				try {
+					const dir = await window.__TAURI__.path.appDataDir();
+					filePath = await window.__TAURI__.path.join(dir, 'storage.json');
+				} catch {
+					return;
+				}
+				try {
+					const raw = await window.__TAURI__.fs.readTextFile(filePath);
+					const parsed = JSON.parse(raw);
+					if (parsed && typeof parsed === 'object') {
+						for (const k of Object.keys(parsed)) {
+							if (typeof parsed[k] === 'string') data[k] = parsed[k];
+						}
+					}
+				} catch {
+					/* 文件不存在或损坏：视为首次启动 */
+				}
+			},
+
+			/**
+			 * 立即尝试写盘，供关闭页面前兜底。
+			 * @returns {Promise<void>}
+			 */
+			flush: () => tryFlush()
+		};
+	};
+
+	/**
+	 * 当前生效的存储实例：Tauri 环境走文件，否则走 localStorage。
+	 * 上层只调用 store.get / set / remove，无需关心底层实现。
+	 */
+	const store = isTauri() ? createTauriStorage() : browserStorage;
+
+	/* ============================================================
+	   三·二、字体二进制存储
+	   字体文件动辄数百 KB，无法塞进键值存储，单独用一层。
+	   浏览器用 IndexedDB 存 ArrayBuffer；Tauri 写 appDataDir/fonts/。
+	   ============================================================ */
+
+	/**
+	 * 浏览器环境下的字体二进制存储：用 IndexedDB。
+	 * localStorage 容量不足以放字体文件，IndexedDB 可以存 ArrayBuffer。
+	 */
+	const createBrowserFontStorage = () => {
+		const DB_NAME = 'vertical-reader-fonts';
+		const STORE = 'fonts';
+
+		/**
+		 * 打开（或首次创建）字体数据库。
+		 * @returns {Promise<IDBDatabase>}
+		 */
+		const open = () => new Promise((resolve, reject) => {
+			const req = indexedDB.open(DB_NAME, 1);
+			req.onupgradeneeded = () => {
+				const db = req.result;
+				if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+			};
+			req.onsuccess = () => resolve(req.result);
+			req.onerror = () => reject(req.error);
+		});
+
+		/**
+		 * 在事务中执行一次操作，返回请求结果。
+		 * @param {'readonly'|'readwrite'} mode - 事务模式
+		 * @param {(store: IDBObjectStore) => IDBRequest} fn - 操作函数
+		 * @returns {Promise<*>} 请求结果
+		 */
+		const run = (mode, fn) => open().then(db => new Promise((resolve, reject) => {
+			const tx = db.transaction(STORE, mode);
+			const req = fn(tx.objectStore(STORE));
+			tx.oncomplete = () => resolve(req && 'result' in req ? req.result : undefined);
+			tx.onerror = () => reject(tx.error);
+		}));
+
+		return {
+			/** @returns {Promise<void>} */
+			init: async () => {},
+
+			/**
+			 * 保存字体二进制。
+			 * @param {string} id - 字体 id
+			 * @param {ArrayBuffer} buffer - 字体数据
+			 * @returns {Promise<void>}
+			 */
+			save: (id, buffer) => run('readwrite', st => st.put(buffer, id)).then(() => {}),
+
+			/**
+			 * 读取字体二进制。
+			 * @param {string} id - 字体 id
+			 * @returns {Promise<ArrayBuffer|null>} 字体数据，不存在时为 null
+			 */
+			load: (id) => run('readonly', st => st.get(id)).then(v => v || null),
+
+			/**
+			 * 删除字体二进制。
+			 * @param {string} id - 字体 id
+			 * @returns {Promise<void>}
+			 */
+			remove: (id) => run('readwrite', st => st.delete(id)).then(() => {})
+		};
+	};
+
+	/**
+	 * Tauri 环境下的字体二进制存储：写 appDataDir/fonts/<id>.font。
+	 * 与核心数据同处应用私有目录，不随 WebView 缓存清理。
+	 */
+	const createTauriFontStorage = () => {
+		let dir = null;
+
+		return {
+			/**
+			 * 确定字体目录并创建之。
+			 * @returns {Promise<void>}
+			 */
+			init: async () => {
+				try {
+					const appData = await window.__TAURI__.path.appDataDir();
+					dir = await window.__TAURI__.path.join(appData, 'fonts');
+					await window.__TAURI__.fs.mkdir(dir, { recursive: true });
+				} catch {
+					dir = null;
+				}
+			},
+
+			/**
+			 * 保存字体二进制。
+			 * @param {string} id - 字体 id
+			 * @param {ArrayBuffer} buffer - 字体数据
+			 * @returns {Promise<void>}
+			 */
+			save: async (id, buffer) => {
+				if (!dir) return;
+				const path = await window.__TAURI__.path.join(dir, id + '.font');
+				await window.__TAURI__.fs.writeFile(path, new Uint8Array(buffer));
+			},
+
+			/**
+			 * 读取字体二进制。
+			 * @param {string} id - 字体 id
+			 * @returns {Promise<ArrayBuffer|null>} 字体数据，不存在时为 null
+			 */
+			load: async (id) => {
+				if (!dir) return null;
+				try {
+					const path = await window.__TAURI__.path.join(dir, id + '.font');
+					const data = await window.__TAURI__.fs.readFile(path);
+					return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+				} catch {
+					return null;
+				}
+			},
+
+			/**
+			 * 删除字体二进制。
+			 * @param {string} id - 字体 id
+			 * @returns {Promise<void>}
+			 */
+			remove: async (id) => {
+				if (!dir) return;
+				try {
+					const path = await window.__TAURI__.path.join(dir, id + '.font');
+					await window.__TAURI__.fs.remove(path);
+				} catch {}
+			}
+		};
+	};
+
+	const fontStorage = isTauri() ? createTauriFontStorage() : createBrowserFontStorage();
 
 	/* ============================================================
 	   四、纯工具函数
@@ -2810,11 +3394,15 @@ URN: ctp:huainanzi/yao-lve
 	   七、运行状态
 	   这些是真正可变的部分：页签、文本缓存、当前页签、两个对话框的目标 id。
 	   ============================================================ */
-	let tabs = [];          // [{ id, type: 'book' | 'free', name: string | null }]
-	let texts = {};         // id -> 当前文本
-	let activeId = null;    // 当前激活页签 id
-	let closingId = null;   // 正在询问是否命名的页签 id
-	let deletingNamedId = null; // 正在确认删除的已命名项 id
+	let tabs = [];          /* [{ id, type: 'book' | 'free', name: string | null }] */
+	let texts = {};         /* id -> 当前文本 */
+	let activeId = null;    /* 当前激活页签 id */
+	let closingId = null;   /* 正在询问是否命名的页签 id */
+	let deletingNamedId = null; /* 正在确认删除的已命名项 id */
+
+	let fonts = [];         /* [{ id, name }]，已上传字体元数据 */
+	let activeFontId = '';  /* 当前选中字体 id，空表示默认 */
+	const loadedFaces = {}; /* id -> { family, face }，已注册进 document.fonts 的字体 */
 
 	/**
 	 * 按 id 查找页签对象。
@@ -2932,6 +3520,7 @@ URN: ctp:huainanzi/yao-lve
 
 	/**
 	 * 从存储还原页签、文本与激活页签，作为启动时的状态来源。
+	 * 注意：必须在 store.init() 完成后调用。
 	 * @returns {void}
 	 */
 	const initState = () => {
@@ -3139,7 +3728,7 @@ URN: ctp:huainanzi/yao-lve
 			tabBar.appendChild(btn);
 		});
 
-		// 「＋」按钮：打开选择面板
+		/* 「＋」按钮：打开选择面板 */
 		const add = document.createElement('button');
 		add.type = 'button';
 		add.className = 'tab-add';
@@ -3201,7 +3790,7 @@ URN: ctp:huainanzi/yao-lve
 			return;
 		}
 
-		// 未命名：先保存当前内容，再弹询问
+		/* 未命名：先保存当前内容，再弹询问 */
 		saveCurrentText();
 		closingId = id;
 		closeDialogInput.value = '';
@@ -3311,13 +3900,13 @@ URN: ctp:huainanzi/yao-lve
 		deleteConfirmMask.hidden = true;
 		if (!id) return;
 
-		// 1. 移出命名列表
+		/* 1. 移出命名列表 */
 		removeNamed(id);
-		// 2. 删掉内容存储
+		/* 2. 删掉内容存储 */
 		store.remove(STORAGE_FREE_PREFIX + id);
 		delete texts[id];
 
-		// 3. 若该标签正打开，直接从页签列表移除（不再回写内容）
+		/* 3. 若该标签正打开，直接从页签列表移除（不再回写内容） */
 		const idx = tabs.findIndex(t => t.id === id);
 		if (idx >= 0) {
 			const wasActive = (activeId === id);
@@ -3442,7 +4031,7 @@ URN: ctp:huainanzi/yao-lve
 
 		const currentBook = tabs.find(t => t.type === 'book');
 
-		// 书籍按钮：当前打开的那本高亮
+		/* 书籍按钮：当前打开的那本高亮 */
 		bookOrder.forEach(id => {
 			const btn = document.createElement('button');
 			btn.type = 'button';
@@ -3452,21 +4041,21 @@ URN: ctp:huainanzi/yao-lve
 			pickerList.appendChild(btn);
 		});
 
-		// 新建自由编辑
+		/* 新建自由编辑 */
 		const newFreeBtn = document.createElement('button');
 		newFreeBtn.type = 'button';
 		newFreeBtn.textContent = '＋ 新建自由编辑';
 		newFreeBtn.addEventListener('click', openNewFreeTab);
 		pickerList.appendChild(newFreeBtn);
 
-		// 空结果提示
+		/* 空结果提示 */
 		const empty = document.createElement('div');
 		empty.className = 'picker-empty';
 		empty.textContent = '没有匹配的项';
 		empty.hidden = true;
 		pickerList.appendChild(empty);
 
-		// 已命名列表：主按钮 + 删除角标
+		/* 已命名列表：主按钮 + 删除角标 */
 		const named = getNamedList();
 		if (named.length > 0) {
 			pickerDivider.hidden = false;
@@ -3590,7 +4179,7 @@ URN: ctp:huainanzi/yao-lve
 		const text = input.value;
 		preview.replaceChildren();
 
-		// 空文本：显示占位提示
+		/* 空文本：显示占位提示 */
 		if (!text.trim()) {
 			const p = document.createElement('p');
 			p.className = 'placeholder';
@@ -3614,7 +4203,7 @@ URN: ctp:huainanzi/yao-lve
 
 	/* ============================================================
 	   二十一、保存防抖
-	   输入停止 400ms 后落盘，避免每个按键都写 localStorage。
+	   输入停止 400ms 后落盘，避免每个按键都写存储。
 	   ============================================================ */
 	let saveTimer = null;
 	let flashTimer = null;
@@ -3681,14 +4270,18 @@ URN: ctp:huainanzi/yao-lve
 
 	/* ============================================================
 	   二十三、调节控件
-	   字号、列距改 CSS 变量，并把设置写回。
+	   字号、列距、字距改 CSS 变量，并把设置写回。
 	   ============================================================ */
 	/**
-	 * 把当前字号与列距写回存储。
+	 * 把当前字号、列距、字距写回存储。
 	 * @returns {void}
 	 */
 	const saveSettings = () => {
-		store.set(STORAGE_CFG, JSON.stringify({ fontSize: fs.value, lineGap: lg.value }));
+		store.set(STORAGE_CFG, JSON.stringify({
+			fontSize: fs.value,
+			lineGap: lg.value,
+			letterGap: ls.value
+		}));
 	};
 
 	/**
@@ -3713,8 +4306,20 @@ URN: ctp:huainanzi/yao-lve
 		lg.value = v;
 	};
 
+	/**
+	 * 应用字距：更新 CSS 变量、数值显示与滑块位置。
+	 * @param {string|number} v - 字距（em）
+	 * @returns {void}
+	 */
+	const applyLetterGap = (v) => {
+		document.documentElement.style.setProperty('--letter-gap', v + 'em');
+		lsv.textContent = v;
+		ls.value = v;
+	};
+
 	fs.addEventListener('input', () => { applyFontSize(fs.value); saveSettings(); });
 	lg.addEventListener('input', () => { applyLineGap(lg.value); saveSettings(); });
+	ls.addEventListener('input', () => { applyLetterGap(ls.value); saveSettings(); });
 
 	/* ============================================================
 	   二十四、示例与清空
@@ -3752,7 +4357,7 @@ URN: ctp:huainanzi/yao-lve
 	/* ============================================================
 	   二十五、输入与卸载
 	   输入时更新缓存并触发渲染与防抖保存；
-	   关闭页面前若仍有未落盘的防抖任务，立即保存。
+	   关闭页面前若仍有未落盘的防抖任务，立即保存并冲刷存储。
 	   ============================================================ */
 	input.addEventListener('input', () => {
 		if (!activeId) return;
@@ -3764,9 +4369,11 @@ URN: ctp:huainanzi/yao-lve
 	});
 
 	window.addEventListener('beforeunload', () => {
-		if (!saveTimer) return;
-		clearTimeout(saveTimer);
-		saveCurrentText();
+		if (saveTimer) {
+			clearTimeout(saveTimer);
+			saveCurrentText();
+		}
+		store.flush();
 	});
 
 	/* ============================================================
@@ -3818,25 +4425,380 @@ URN: ctp:huainanzi/yao-lve
 	});
 
 	/* ============================================================
-	   二十九、启动
-	   先恢复字号与列距，再初始化页签与文本，最后首绘。
+	   二十九、字体管理
+	   元数据存 store，二进制存 fontStorage；
+	   字体通过 FontFace API 注册进 document.fonts，再赋给预览区。
 	   ============================================================ */
-	(() => {
+
+	/**
+	 * 读取已保存的字体元数据列表。
+	 * @returns {{id: string, name: string}[]}
+	 */
+	const getFontMeta = () => {
+		const raw = store.get(STORAGE_FONTS) || '[]';
+		const list = parseJSON(raw, []);
+		return Array.isArray(list)
+			? list.filter(f => f && f.id && typeof f.name === 'string')
+			: [];
+	};
+
+	/**
+	 * 写回字体元数据列表。
+	 * @param {{id: string, name: string}[]} list
+	 * @returns {void}
+	 */
+	const saveFontMeta = (list) => store.set(STORAGE_FONTS, JSON.stringify(list));
+
+	/**
+	 * 生成一个不重复的字体 id。
+	 * @returns {string}
+	 */
+	const newFontId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+	/**
+	 * 把字体二进制注册为 FontFace 并加入 document.fonts。
+	 * 同一 id 重复加载时会先移除旧的 FontFace。
+	 * @param {string} id - 字体 id
+	 * @param {ArrayBuffer} buffer - 字体数据
+	 * @returns {Promise<string>} 生成的 CSS family 名
+	 */
+	const registerFontFace = async (id, buffer) => {
+		const family = `UserFont-${id}`;
+		const old = loadedFaces[id];
+		if (old) {
+			try { document.fonts.delete(old.face); } catch {}
+		}
+		const face = new FontFace(family, buffer);
+		await face.load();
+		document.fonts.add(face);
+		loadedFaces[id] = { family, face };
+		return family;
+	};
+
+	/**
+	 * 把当前选中的字体应用到竖排预览区；无选中或加载失败时回退默认字体栈。
+	 * @returns {Promise<void>}
+	 */
+	const applyActiveFont = async () => {
+		if (!activeFontId) {
+			preview.style.fontFamily = '';
+			return;
+		}
+
+		const meta = fonts.find(f => f.id === activeFontId);
+		if (!meta) {
+			preview.style.fontFamily = '';
+			return;
+		}
+
+		try {
+			let family;
+			if (loadedFaces[activeFontId]) {
+				family = loadedFaces[activeFontId].family;
+			} else {
+				const buffer = await fontStorage.load(activeFontId);
+				if (!buffer) { preview.style.fontFamily = ''; return; }
+				family = await registerFontFace(activeFontId, buffer);
+			}
+			preview.style.fontFamily = `"${family}", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif`;
+		} catch {
+			preview.style.fontFamily = '';
+		}
+	};
+
+	/**
+	 * 更新「選擇字體」按钮上显示的名字。
+	 * @returns {void}
+	 */
+	const updateFontSelectLabel = () => {
+		const meta = fonts.find(f => f.id === activeFontId);
+		fontSelectLabel.textContent = meta ? meta.name : '默認字體';
+	};
+
+	/**
+	 * 重建字体下拉列表：默认项 + 已上传字体项（每项带删除角标）。
+	 * @returns {void}
+	 */
+	const renderFontDropdown = () => {
+		fontDropdown.replaceChildren();
+
+		/* 默认字体项 */
+		const def = document.createElement('div');
+		def.className = 'font-option' + (activeFontId === '' ? ' active' : '');
+		const defName = document.createElement('span');
+		defName.className = 'name';
+		defName.textContent = '默認字體';
+		def.appendChild(defName);
+		def.addEventListener('click', () => selectFont(''));
+		fontDropdown.appendChild(def);
+
+		fonts.forEach(meta => {
+			const row = document.createElement('div');
+			row.className = 'font-option' + (activeFontId === meta.id ? ' active' : '');
+
+			const name = document.createElement('span');
+			name.className = 'name';
+			name.textContent = meta.name;
+			name.title = meta.name;
+			row.appendChild(name);
+
+			const del = document.createElement('button');
+			del.type = 'button';
+			del.className = 'del';
+			del.textContent = '×';
+			del.title = '刪除';
+			del.addEventListener('click', (e) => {
+				e.stopPropagation();
+				askDeleteFont(meta.id);
+			});
+			row.appendChild(del);
+
+			row.addEventListener('click', () => selectFont(meta.id));
+			fontDropdown.appendChild(row);
+		});
+	};
+
+	/**
+	 * 选中某字体（id 为空表示默认），持久化并应用。
+	 * @param {string} id - 字体 id 或空字符串
+	 * @returns {void}
+	 */
+	const selectFont = (id) => {
+		activeFontId = id;
+		store.set(STORAGE_FONT_ACTIVE, id);
+		renderFontDropdown();
+		updateFontSelectLabel();
+		applyActiveFont();
+		closeFontDropdown();
+	};
+
+	/**
+	 * 浏览器环境下选择字体文件：动态创建 input[type=file] 并读取。
+	 * @returns {Promise<{name: string, buffer: ArrayBuffer}|null>} 文件名与数据，取消时为 null
+	 */
+	const pickFontFileBrowser = () => new Promise(resolve => {
+		const inp = document.createElement('input');
+		inp.type = 'file';
+		inp.accept = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
+		inp.style.display = 'none';
+		document.body.appendChild(inp);
+
+		const cleanup = () => { if (inp.parentNode) inp.parentNode.removeChild(inp); };
+
+		inp.onchange = async () => {
+			const file = inp.files && inp.files[0];
+			cleanup();
+			if (!file) { resolve(null); return; }
+			const buffer = await file.arrayBuffer();
+			const name = file.name.replace(/\.[^.]+$/, '');
+			resolve({ name, buffer });
+		};
+
+		inp.oncancel = () => { cleanup(); resolve(null); };
+
+		inp.click();
+	});
+
+	/**
+	 * Tauri 环境下选择字体文件：用 dialog 插件选路径，再用 fs 读取。
+	 * @returns {Promise<{name: string, buffer: ArrayBuffer}|null>} 文件名与数据，取消时为 null
+	 */
+	const pickFontFileTauri = async () => {
+		try {
+			const path = await window.__TAURI__.dialog.open({
+				multiple: false,
+				filters: [{ name: '字體', extensions: ['ttf', 'otf', 'woff', 'woff2'] }]
+			});
+			if (!path) return null;
+			const data = await window.__TAURI__.fs.readFile(path);
+			const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+			const name = String(path).split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+			return { name, buffer };
+		} catch {
+			return null;
+		}
+	};
+
+	/**
+	 * 按运行环境选择字体文件。
+	 * 浏览器与 Tauri 的文件选择接口不同，这里统一封装。
+	 * @returns {Promise<{name: string, buffer: ArrayBuffer}|null>}
+	 */
+	const pickFontFile = () => isTauri() ? pickFontFileTauri() : pickFontFileBrowser();
+
+	/**
+	 * 弹出文件选择，读取字体，验证可解析后存入存储，加入下拉列表并自动选中。
+	 * @returns {Promise<void>}
+	 */
+	const handleLoadFont = async () => {
+		const picked = await pickFontFile();
+		if (!picked) return;
+
+		const id = newFontId();
+
+		/* 先验证字体可解析，避免存入损坏文件 */
+		try {
+			await registerFontFace(id, picked.buffer);
+		} catch {
+			flashSaved('字體解析失敗');
+			return;
+		}
+
+		try {
+			await fontStorage.save(id, picked.buffer);
+		} catch {
+			flashSaved('字體保存失敗');
+			return;
+		}
+
+		fonts = [...fonts, { id, name: picked.name }];
+		saveFontMeta(fonts);
+
+		selectFont(id);
+		flashSaved('字體已載入');
+	};
+
+	/**
+	 * 询问并删除已加载字体；若删除的是当前字体则回退默认。
+	 * @param {string} id - 字体 id
+	 * @returns {Promise<void>}
+	 */
+	const askDeleteFont = async (id) => {
+		const meta = fonts.find(f => f.id === id);
+		if (!meta) return;
+		if (!confirm(`刪除字體「${meta.name}」？`)) return;
+
+		fonts = fonts.filter(f => f.id !== id);
+		saveFontMeta(fonts);
+
+		await fontStorage.remove(id);
+
+		if (loadedFaces[id]) {
+			try { document.fonts.delete(loadedFaces[id].face); } catch {}
+			delete loadedFaces[id];
+		}
+
+		if (activeFontId === id) {
+			activeFontId = '';
+			store.set(STORAGE_FONT_ACTIVE, '');
+			applyActiveFont();
+		}
+
+		renderFontDropdown();
+		updateFontSelectLabel();
+		flashSaved('字體已刪除');
+	};
+
+	/**
+	 * 切换字体下拉的展开状态。
+	 * @returns {void}
+	 */
+	const toggleFontDropdown = () => {
+		fontDropdown.hidden = !fontDropdown.hidden;
+	};
+
+	/**
+	 * 收起字体下拉。
+	 * @returns {void}
+	 */
+	const closeFontDropdown = () => { fontDropdown.hidden = true; };
+
+	/**
+	 * 从存储恢复字体列表与当前选中字体，并异步应用字体。
+	 * 只读元数据，不阻塞首绘；字体二进制在 applyActiveFont 中按需加载。
+	 * @returns {void}
+	 */
+	const initFonts = () => {
+		fonts = getFontMeta();
+		activeFontId = store.get(STORAGE_FONT_ACTIVE) || '';
+		if (activeFontId && !fonts.some(f => f.id === activeFontId)) activeFontId = '';
+		renderFontDropdown();
+		updateFontSelectLabel();
+		applyActiveFont();
+	};
+
+	/* ============================================================
+	   三十、字体与关于弹框事件
+	   ============================================================ */
+	fontBtn.addEventListener('click', () => {
+		fontDialogMask.hidden = false;
+	});
+
+	fontDialogX.addEventListener('click', () => {
+		fontDialogMask.hidden = true;
+		closeFontDropdown();
+	});
+
+	fontDialogMask.addEventListener('click', (e) => {
+		if (e.target !== fontDialogMask) return;
+		fontDialogMask.hidden = true;
+		closeFontDropdown();
+	});
+
+	loadFontBtn.addEventListener('click', handleLoadFont);
+
+	fontSelectBtn.addEventListener('click', (e) => {
+		e.stopPropagation();
+		toggleFontDropdown();
+	});
+
+	/* 点击字体下拉以外区域时收起下拉 */
+	document.addEventListener('click', (e) => {
+		if (fontDropdown.hidden) return;
+		if (e.target.closest && e.target.closest('.font-select-wrap')) return;
+		closeFontDropdown();
+	});
+
+	aboutBtn.addEventListener('click', () => {
+		aboutMask.hidden = false;
+	});
+
+	aboutX.addEventListener('click', () => {
+		aboutMask.hidden = true;
+	});
+
+	aboutMask.addEventListener('click', (e) => {
+		if (e.target === aboutMask) aboutMask.hidden = true;
+	});
+
+	/* ============================================================
+	   三十·二、调节抽屉事件
+	   点击状态行中间的「調節」按钮，抽屉向下展开或收起；
+	   箭头文字随之切换。
+	   ============================================================ */
+	drawerToggle.addEventListener('click', () => {
+		const open = drawer.classList.toggle('open');
+		drawerToggle.textContent = open ? '調節 ▴' : '調節 ▾';
+	});
+
+	/* ============================================================
+	   三十一、启动
+	   先初始化两项存储（Tauri 下需读取文件），再恢复字号、列距、字距、
+	   初始化页签、字体与文本，最后首绘。
+	   ============================================================ */
+	(async () => {
+		await store.init();
+		await fontStorage.init();
+
 		const cfgRaw = store.get(STORAGE_CFG);
-		if (!cfgRaw) return;
-		const cfg = parseJSON(cfgRaw, null);
-		if (!cfg) return;
-		if (cfg.fontSize) applyFontSize(String(cfg.fontSize));
-		if (cfg.lineGap)  applyLineGap(String(cfg.lineGap));
+		if (cfgRaw) {
+			const cfg = parseJSON(cfgRaw, null);
+			if (cfg) {
+				if (cfg.fontSize)  applyFontSize(String(cfg.fontSize));
+				if (cfg.lineGap)   applyLineGap(String(cfg.lineGap));
+				if (cfg.letterGap) applyLetterGap(String(cfg.letterGap));
+			}
+		}
+
+		initState();
+		initFonts();
+
+		input.value = activeId && texts[activeId] != null ? texts[activeId] : '';
+		applyReadOnly();
+		updatePlaceholder();
+		renderTabs();
+		render();
 	})();
-
-	initState();
-
-	input.value = activeId && texts[activeId] != null ? texts[activeId] : '';
-	applyReadOnly();
-	updatePlaceholder();
-	renderTabs();
-	render();
 </script>
 </body>
 </html>
