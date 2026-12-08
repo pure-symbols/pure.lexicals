@@ -94,17 +94,6 @@
 
 	.top-btn:hover { background: rgba(0,0,0,.05); }
 
-	.top-btn-icon {
-		width: 26px;
-		height: 26px;
-		padding: 0;
-		border-radius: 50%;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 14px;
-	}
-
 	.tab {
 		flex: 0 0 auto;
 		display: inline-flex;
@@ -194,7 +183,8 @@
 		margin-block-end: 1.2em;    /* 竖排下 = 段与段的列间距 */
 	}
 
-	/* 逻辑行：竖排下所有自动换出的列共享同一 padding，形成悬挂缩进 */
+	/* 逻辑行：竖排下所有自动换出的列共享同一 padding，形成悬挂缩进。
+	   text-align 用 start 而非 justify，避免字距随窗口高度浮动。 */
 	.preview .line {
 		margin: 0;
 		text-align: start;
@@ -332,6 +322,12 @@
 		flex: 0 0 auto;
 	}
 
+	.input-head .head-left {
+		display: flex;
+		align-items: center;
+		gap: .35rem;
+	}
+
 	.input-head .title { white-space: nowrap; }
 
 	.input-head .btns { display: flex; gap: .4rem; }
@@ -350,6 +346,28 @@
 		white-space: nowrap;
 	}
 	.input-head button:hover { background: rgba(0,0,0,.06); }
+
+	/* 撤销 / 重做：圆形小按钮，只显示符号 */
+	.input-head .icon-btn {
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border-radius: 50%;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 14px;
+		line-height: 1;
+	}
+
+	.input-head .icon-btn:disabled {
+		opacity: .3;
+		cursor: default;
+	}
+
+	.input-head .icon-btn:disabled:hover {
+		background: transparent;
+	}
 
 	#input {
 		flex: 1;
@@ -641,7 +659,7 @@
 		background: rgba(0,0,0,.06);
 	}
 
-	/* ============ 删除已命名笔记的确认框 ============ */
+	/* ============ 通用确认框（笔记删除 / 示例覆盖 / 字体删除共用） ============ */
 	.confirm-mask {
 		position: fixed;
 		inset: 0;
@@ -884,7 +902,7 @@
 			<nav class="tab-bar" id="tabBar"></nav>
 			<div class="top-actions">
 				<button id="fontBtn" class="top-btn" type="button">字體</button>
-				<button id="aboutBtn" class="top-btn top-btn-icon" type="button" title="關於">ⓘ</button>
+				<button id="aboutBtn" class="top-btn" type="button">關於</button>
 			</div>
 		</div>
 
@@ -909,10 +927,14 @@
 			</div>
 		</div>
 
-		<!-- 输入区：标题「輸入」+ 示例 / 清空 + textarea -->
+		<!-- 输入区：标题「輸入」+ 撤销/重做 + 示例 / 清空 + textarea -->
 		<div class="input-area">
 			<div class="input-head">
-				<span class="title">輸入</span>
+				<div class="head-left">
+					<span class="title">輸入</span>
+					<button id="undoBtn" class="icon-btn" type="button" title="撤銷">↶</button>
+					<button id="redoBtn" class="icon-btn" type="button" title="重做">↷</button>
+				</div>
 				<div class="btns">
 					<button id="sample">示例</button>
 					<button id="clear">清空</button>
@@ -949,13 +971,13 @@
 		</div>
 	</div>
 
-	<!-- 删除已命名笔记时的二次确认框 -->
-	<div class="confirm-mask" id="deleteConfirmMask" hidden>
+	<!-- 通用确认框：删除笔记 / 示例覆盖 / 删除字体共用 -->
+	<div class="confirm-mask" id="confirmMask" hidden>
 		<div class="confirm-dialog">
-			<p>確定刪除「<span id="deleteName"></span>」？此操作不可撤銷。</p>
+			<p id="confirmMessage"></p>
 			<div class="confirm-actions">
-				<button id="deleteCancel">取消</button>
-				<button id="deleteConfirm" class="danger">刪除</button>
+				<button id="confirmCancel" type="button">取消</button>
+				<button id="confirmOk" type="button" class="danger">確定</button>
 			</div>
 		</div>
 	</div>
@@ -985,7 +1007,7 @@
 				<p>豎排文本閱讀器。單一檔案，所見即所得。</p>
 				<p>以簡冊為名，取古書竹簡成冊之意。</p>
 				<p>文本暫存於本地，不出本機。</p>
-				<p class="muted">版本 1.0</p>
+				<p class="muted">版本 <span id="appVersion"></span></p>
 			</div>
 		</div>
 	</div>
@@ -2834,6 +2856,12 @@ URN: ctp:huainanzi/yao-lve
 
 <script>
 	/* ============================================================
+	   〇、应用配置
+	   全局常量集中于此，便于统一修改。
+	   ============================================================ */
+	const APP_VERSION = '0.1.0';   /* 版本号，关于弹框引用 */
+
+	/* ============================================================
 	   一、元素引用
 	   所有 DOM 句柄集中在此，避免散落的 getElementById。
 	   ============================================================ */
@@ -2859,6 +2887,9 @@ URN: ctp:huainanzi/yao-lve
 	const drawer        = el('drawer');        /* 调节抽屉 */
 	const drawerToggle  = el('drawerToggle');  /* 抽屉开关按钮 */
 
+	const undoBtn   = el('undoBtn');     /* 撤销按钮 */
+	const redoBtn   = el('redoBtn');     /* 重做按钮 */
+
 	const fontBtn       = el('fontBtn');       /* 顶部「字體」按钮 */
 	const aboutBtn      = el('aboutBtn');      /* 顶部「關於」按钮 */
 	const fontDialogMask = el('fontDialogMask'); /* 字体弹框遮罩 */
@@ -2882,10 +2913,10 @@ URN: ctp:huainanzi/yao-lve
 	const closeDialogInput = el('closeDialogInput'); /* 賦名输入框 */
 	const closeDialogBtn   = el('closeDialogBtn');   /* 暫存 / 丟棄 按钮 */
 
-	const deleteConfirmMask = el('deleteConfirmMask'); /* 删除确认遮罩 */
-	const deleteNameEl      = el('deleteName');        /* 确认框中显示的名字 */
-	const deleteCancel      = el('deleteCancel');      /* 取消删除 */
-	const deleteConfirm     = el('deleteConfirm');     /* 确认删除 */
+	const confirmMask    = el('confirmMask');    /* 通用确认框遮罩 */
+	const confirmMessage = el('confirmMessage'); /* 确认框正文 */
+	const confirmCancel  = el('confirmCancel');  /* 取消按钮 */
+	const confirmOk      = el('confirmOk');      /* 确认按钮 */
 
 	/* ============================================================
 	   二、存储键
@@ -2907,6 +2938,22 @@ URN: ctp:huainanzi/yao-lve
 	   浏览器用 localStorage；Tauri 用 appDataDir 下的 JSON 文件。
 	   对外统一暴露 get / set / remove / init / flush，上层不感知差异。
 	   ============================================================ */
+
+	/**
+	 * 取 appDataDir 下的子路径。
+	 * 每次调用都重新解析、不缓存，因为 iOS 在不同安装之间路径会变；
+	 * 失败（非 Tauri 环境或插件未启用）时返回 null，由调用方降级。
+	 * @param {...string} segments - 路径片段，按顺序拼接
+	 * @returns {Promise<string|null>} 绝对路径；失败时为 null
+	 */
+	const getAppDataPath = async (...segments) => {
+		try {
+			const dir = await window.__TAURI__.path.appDataDir();
+			return await window.__TAURI__.path.join(dir, ...segments);
+		} catch {
+			return null;
+		}
+	};
 
 	/**
 	 * 判断当前是否运行在 Tauri 环境中。
@@ -3036,12 +3083,8 @@ URN: ctp:huainanzi/yao-lve
 			 * @returns {Promise<void>}
 			 */
 			init: async () => {
-				try {
-					const dir = await window.__TAURI__.path.appDataDir();
-					filePath = await window.__TAURI__.path.join(dir, 'storage.json');
-				} catch {
-					return;
-				}
+				filePath = await getAppDataPath('storage.json');
+				if (!filePath) return;
 				try {
 					const raw = await window.__TAURI__.fs.readTextFile(filePath);
 					const parsed = JSON.parse(raw);
@@ -3151,9 +3194,9 @@ URN: ctp:huainanzi/yao-lve
 			 * @returns {Promise<void>}
 			 */
 			init: async () => {
+				dir = await getAppDataPath('fonts');
+				if (!dir) return;
 				try {
-					const appData = await window.__TAURI__.path.appDataDir();
-					dir = await window.__TAURI__.path.join(appData, 'fonts');
 					await window.__TAURI__.fs.mkdir(dir, { recursive: true });
 				} catch {
 					dir = null;
@@ -3392,13 +3435,14 @@ URN: ctp:huainanzi/yao-lve
 
 	/* ============================================================
 	   七、运行状态
-	   这些是真正可变的部分：页签、文本缓存、当前页签、两个对话框的目标 id。
+	   这些是真正可变的部分：页签、文本缓存、当前页签、
+	   询问框的回调，以及字体元数据与已注册的 FontFace。
 	   ============================================================ */
 	let tabs = [];          /* [{ id, type: 'book' | 'free', name: string | null }] */
 	let texts = {};         /* id -> 当前文本 */
 	let activeId = null;    /* 当前激活页签 id */
 	let closingId = null;   /* 正在询问是否命名的页签 id */
-	let deletingNamedId = null; /* 正在确认删除的已命名项 id */
+	let confirmCallback = null; /* 通用确认框点「確定」时的回调 */
 
 	let fonts = [];         /* [{ id, name }]，已上传字体元数据 */
 	let activeFontId = '';  /* 当前选中字体 id，空表示默认 */
@@ -3410,6 +3454,16 @@ URN: ctp:huainanzi/yao-lve
 	 * @returns {{id: string, type: string, name: string|null}|null} 页签对象
 	 */
 	const findTab = (id) => tabs.find(t => t.id === id) || null;
+
+	/**
+	 * 取当前激活的自由编辑页签；不存在或当前是书籍页签时返回 null。
+	 * 供「仅对自由页签生效」的操作统一判定用。
+	 * @returns {{id: string, type: string, name: string|null}|null} 自由页签对象
+	 */
+	const activeFreeTab = () => {
+		const tab = activeId ? findTab(activeId) : null;
+		return tab && tab.type === 'free' ? tab : null;
+	};
 
 	/**
 	 * 取当前所有自由编辑页签。
@@ -3584,13 +3638,15 @@ URN: ctp:huainanzi/yao-lve
 	   书籍页签只读；自由编辑页签可写。
 	   ============================================================ */
 	/**
-	 * 根据当前页签类型设置输入框的只读状态。
+	 * 根据当前是否为自由页签设置输入框与撤销/重做按钮的状态。
+	 * 书籍页签或无页签时，输入框只读，撤销/重做一并禁用。
 	 * @returns {void}
 	 */
 	const applyReadOnly = () => {
-		if (!activeId) { input.readOnly = true; return; }
-		const tab = findTab(activeId);
-		input.readOnly = !tab || tab.type === 'book';
+		const ro = !activeFreeTab();
+		input.readOnly = ro;
+		undoBtn.disabled = ro;
+		redoBtn.disabled = ro;
 	};
 
 	/**
@@ -3795,7 +3851,7 @@ URN: ctp:huainanzi/yao-lve
 		closingId = id;
 		closeDialogInput.value = '';
 		updateCloseDialogBtn();
-		closeDialogMask.hidden = false;
+		showDialog(closeDialogMask);
 		closeDialogInput.focus();
 	};
 
@@ -3876,28 +3932,19 @@ URN: ctp:huainanzi/yao-lve
 	const askDeleteNamed = (id) => {
 		const named = getNamedList().find(n => n.id === id);
 		if (!named) return;
-		deletingNamedId = id;
-		deleteNameEl.textContent = named.name;
-		deleteConfirmMask.hidden = false;
+		openConfirm({
+			message: `確定刪除「${named.name}」？此操作不可撤銷。`,
+			okText: '刪除',
+			onOk: () => doDeleteNamed(id)
+		});
 	};
 
 	/**
-	 * 取消删除：关闭确认框，不改变任何状态。
+	 * 执行删除：移出命名列表、删内容；若正打开则一并移除并切换。
+	 * @param {string} id - 命名项 id
 	 * @returns {void}
 	 */
-	const cancelDeleteNamed = () => {
-		deletingNamedId = null;
-		deleteConfirmMask.hidden = true;
-	};
-
-	/**
-	 * 确认删除：移出命名列表、删内容；若正打开则一并移除并切换。
-	 * @returns {void}
-	 */
-	const confirmDeleteNamed = () => {
-		const id = deletingNamedId;
-		deletingNamedId = null;
-		deleteConfirmMask.hidden = true;
+	const doDeleteNamed = (id) => {
 		if (!id) return;
 
 		/* 1. 移出命名列表 */
@@ -4134,7 +4181,7 @@ URN: ctp:huainanzi/yao-lve
 		buildPickerList();
 		pickerSearch.value = '';
 		filterPicker();
-		pickerMask.hidden = false;
+		showDialog(pickerMask);
 		pickerSearch.focus();
 	};
 
@@ -4142,7 +4189,7 @@ URN: ctp:huainanzi/yao-lve
 	 * 关闭选择面板。
 	 * @returns {void}
 	 */
-	const closePicker = () => { pickerMask.hidden = true; };
+	const closePicker = () => hideDialog(pickerMask);
 
 	/**
 	 * 命名列表变化时，若面板正开着就刷新。
@@ -4317,55 +4364,209 @@ URN: ctp:huainanzi/yao-lve
 		ls.value = v;
 	};
 
-	fs.addEventListener('input', () => { applyFontSize(fs.value); saveSettings(); });
-	lg.addEventListener('input', () => { applyLineGap(lg.value); saveSettings(); });
-	ls.addEventListener('input', () => { applyLetterGap(ls.value); saveSettings(); });
+	/**
+	 * 给调节滑块绑定统一的输入处理：调用 apply 函数并保存设置。
+	 * 三个滑块共用一套样板，新增滑块只需调用一次。
+	 * @param {HTMLInputElement} slider - 滑块元素
+	 * @param {(v: string) => void} applyFn - 应用函数
+	 * @returns {void}
+	 */
+	const bindSlider = (slider, applyFn) => {
+		slider.addEventListener('input', () => {
+			applyFn(slider.value);
+			saveSettings();
+		});
+	};
+
+	bindSlider(fs, applyFontSize);
+	bindSlider(lg, applyLineGap);
+	bindSlider(ls, applyLetterGap);
 
 	/* ============================================================
-	   二十四、示例与清空
-	   仅对自由编辑页签有效；书籍页签只提示，不改内容。
+	   二十四、通用确认框与遮罩层级
+	   所有遮罩统一经 showDialog / hideDialog 显隐，
+	   每次显示递增 z-index，保证后弹出的框永远压在先弹出的之上。
 	   ============================================================ */
+	let dialogZIndex = 1000;
+
+	/**
+	 * 显示遮罩并置于当前视图最上层。
+	 * 每次调用递增层级，保证后弹出的框永远压在先弹出的之上。
+	 * @param {HTMLElement} mask - 遮罩元素
+	 * @returns {void}
+	 */
+	const showDialog = (mask) => {
+		mask.style.zIndex = String(++dialogZIndex);
+		mask.hidden = false;
+	};
+
+	/**
+	 * 隐藏遮罩。与 showDialog 配对，所有隐藏都走这里，
+	 * 以后若要加淡出动画或清理状态，只改这一处。
+	 * @param {HTMLElement} mask - 遮罩元素
+	 * @returns {void}
+	 */
+	const hideDialog = (mask) => { mask.hidden = true; };
+
+	/**
+	 * 绑定「点击遮罩空白处关闭」。
+	 * 只有点在遮罩自身时才触发 onClose，点面板内部不触发。
+	 * @param {HTMLElement} mask - 遮罩元素
+	 * @param {() => void} onClose - 关闭回调
+	 * @returns {void}
+	 */
+	const bindBackdropClose = (mask, onClose) => {
+		mask.addEventListener('click', (e) => {
+			if (e.target === mask) onClose();
+		});
+	};
+
+	/**
+	 * 关闭通用确认框，清除回调。
+	 * @returns {void}
+	 */
+	const closeConfirm = () => {
+		confirmCallback = null;
+		hideDialog(confirmMask);
+	};
+
+	/**
+	 * 打开一个通用确认框。文案、按钮文字、危险色与确认回调均可配置。
+	 * @param {Object} opts - 配置
+	 * @param {string} opts.message - 提示正文
+	 * @param {string} [opts.okText='確定'] - 确认按钮文案
+	 * @param {boolean} [opts.danger=true] - 确认按钮是否用危险色
+	 * @param {() => void} opts.onOk - 点确认时的回调
+	 * @returns {void}
+	 */
+	const openConfirm = ({ message, okText = '確定', danger = true, onOk }) => {
+		confirmMessage.textContent = message;
+		confirmOk.textContent = okText;
+		confirmOk.classList.toggle('danger', danger);
+		confirmCallback = onOk;
+		showDialog(confirmMask);
+	};
+
+	bindBackdropClose(confirmMask, closeConfirm);
+	confirmCancel.addEventListener('click', closeConfirm);
+	confirmOk.addEventListener('click', () => {
+		const cb = confirmCallback;
+		closeConfirm();
+		if (cb) cb();
+	});
+
+	/* ============================================================
+	   二十五、示例、清空、撤销、重做
+	   示例与清空仅对自由编辑页签有效；书籍页签只提示，不改内容。
+	   示例写入走 execCommand insertText，使覆盖动作进入浏览器撤销栈，
+	   可被 Ctrl+Z 或撤销按钮恢复。编辑区为空时直接写入，不弹确认。
+	   ============================================================ */
+
+	/**
+	 * 将文本写入当前自由页签并刷新。
+	 * immediate 为 true 时同步渲染与落盘，适合离散操作；
+	 * 为 false 时走防抖路径，适合高频输入。
+	 * 书籍页签或无页签时直接返回。
+	 * @param {string} text - 新文本
+	 * @param {{immediate?: boolean}} [opts] - 选项，默认同步
+	 * @returns {void}
+	 */
+	const setCurrentText = (text, { immediate = true } = {}) => {
+		if (!activeFreeTab()) return;
+		input.value = text;
+		texts[activeId] = text;
+		if (immediate) {
+			render();
+			saveCurrentText();
+		} else {
+			scheduleRender();
+			scheduleSave();
+		}
+	};
+
 	const SAMPLE = `夫道者，覆天載地，廓四方，柝八極，高不可際，深不可測，包裹天地，稟授無形；原流泉浡，沖而徐盈；混混滑滑，濁而徐清。
 
 泰古二皇，得道之柄，立於中央。神與化遊，以撫四方。
 
 人生而靜，天之性也；感而後動，性之害也；物至而神應，知之動也。`;
 
-	el('sample').addEventListener('click', () => {
-		const tab = activeId ? findTab(activeId) : null;
-		if (!tab || tab.type === 'book') { flashSaved('书籍页签不可编辑'); return; }
-		input.value = SAMPLE;
-		texts[activeId] = SAMPLE;
-		render();
-		saveCurrentText();
+	/**
+	 * 把全文替换为示例。
+	 * 优先用 execCommand insertText，使替换动作进入浏览器撤销栈；
+	 * 若浏览器不支持，则退回 setCurrentText（失去可撤销性）。
+	 * @returns {void}
+	 */
+	const applySample = () => {
+		if (!activeFreeTab()) return;
+
+		input.focus();
+		input.select();
+
+		const ok = document.execCommand('insertText', false, SAMPLE);
+
+		/* 退路：老环境不支持 insertText 时直接赋值 */
+		if (!ok) setCurrentText(SAMPLE);
+
 		flashSaved('已写入示例');
 		input.focus();
+	};
+
+	el('sample').addEventListener('click', () => {
+		if (!activeFreeTab()) { flashSaved('书籍页签不可编辑'); return; }
+
+		/* 编辑区为空时直接写入，不必询问覆盖 */
+		if (!input.value.trim()) {
+			applySample();
+			return;
+		}
+
+		openConfirm({
+			message: '是否以示例覆蓋當前文本？覆蓋後可用撤銷恢復。',
+			okText: '覆蓋',
+			onOk: applySample
+		});
 	});
 
 	el('clear').addEventListener('click', () => {
-		const tab = activeId ? findTab(activeId) : null;
-		if (!tab || tab.type === 'book') { flashSaved('书籍页签不可编辑'); return; }
+		if (!activeFreeTab()) { flashSaved('书籍页签不可编辑'); return; }
 		if (input.value && !confirm('清空当前文本？此操作不可撤销。')) return;
-		input.value = '';
-		texts[activeId] = '';
-		store.set(STORAGE_FREE_PREFIX + activeId, '');
-		render();
+		setCurrentText('');
 		flashSaved('已清空');
 		input.focus();
 	});
 
+	/**
+	 * 撤销：与 Ctrl+Z 等价。先把焦点放回输入框，再调用浏览器内置撤销。
+	 * 书籍页签下 readOnly，直接忽略。
+	 * @returns {void}
+	 */
+	const doUndo = () => {
+		if (input.readOnly) return;
+		input.focus();
+		document.execCommand('undo');
+	};
+
+	/**
+	 * 重做：与 Ctrl+Y / Ctrl+Shift+Z 等价。
+	 * 与撤销共用同一套浏览器历史。
+	 * @returns {void}
+	 */
+	const doRedo = () => {
+		if (input.readOnly) return;
+		input.focus();
+		document.execCommand('redo');
+	};
+
+	undoBtn.addEventListener('click', doUndo);
+	redoBtn.addEventListener('click', doRedo);
+
 	/* ============================================================
-	   二十五、输入与卸载
+	   二十六、输入与卸载
 	   输入时更新缓存并触发渲染与防抖保存；
 	   关闭页面前若仍有未落盘的防抖任务，立即保存并冲刷存储。
 	   ============================================================ */
 	input.addEventListener('input', () => {
-		if (!activeId) return;
-		const tab = findTab(activeId);
-		if (!tab || tab.type === 'book') return;
-		texts[activeId] = input.value;
-		scheduleRender();
-		scheduleSave();
+		setCurrentText(input.value, { immediate: false });
 	});
 
 	window.addEventListener('beforeunload', () => {
@@ -4377,16 +4578,14 @@ URN: ctp:huainanzi/yao-lve
 	});
 
 	/* ============================================================
-	   二十六、选择面板事件
+	   二十七、选择面板事件
 	   ============================================================ */
 	pickerClose.addEventListener('click', closePicker);
-	pickerMask.addEventListener('click', (e) => {
-		if (e.target === pickerMask) closePicker();
-	});
+	bindBackdropClose(pickerMask, closePicker);
 	pickerSearch.addEventListener('input', filterPicker);
 
 	/* ============================================================
-	   二十七、关闭询问框事件
+	   二十八、关闭询问框事件
 	   右上角 × 或点遮罩 = 只关闭提示，不关页签；
 	   按钮 = 按输入框内容 暫存 或 丟棄。
 	   ============================================================ */
@@ -4396,7 +4595,7 @@ URN: ctp:huainanzi/yao-lve
 		const name = closeDialogInput.value.trim();
 		const id = closingId;
 		closingId = null;
-		closeDialogMask.hidden = true;
+		hideDialog(closeDialogMask);
 		if (!id || !findTab(id)) return;
 		if (name) saveAndCloseNamed(id, name);
 		else discardTab(id);
@@ -4404,24 +4603,14 @@ URN: ctp:huainanzi/yao-lve
 
 	closeDialogX.addEventListener('click', () => {
 		closingId = null;
-		closeDialogMask.hidden = true;
+		hideDialog(closeDialogMask);
 		input.focus();
 	});
 
-	closeDialogMask.addEventListener('click', (e) => {
-		if (e.target !== closeDialogMask) return;
+	bindBackdropClose(closeDialogMask, () => {
 		closingId = null;
-		closeDialogMask.hidden = true;
+		hideDialog(closeDialogMask);
 		input.focus();
-	});
-
-	/* ============================================================
-	   二十八、删除确认框事件
-	   ============================================================ */
-	deleteCancel.addEventListener('click', cancelDeleteNamed);
-	deleteConfirm.addEventListener('click', confirmDeleteNamed);
-	deleteConfirmMask.addEventListener('click', (e) => {
-		if (e.target === deleteConfirmMask) cancelDeleteNamed();
 	});
 
 	/* ============================================================
@@ -4659,14 +4848,28 @@ URN: ctp:huainanzi/yao-lve
 	};
 
 	/**
-	 * 询问并删除已加载字体；若删除的是当前字体则回退默认。
+	 * 弹出字体删除确认框，记录待删 id 并显示字体名。
+	 * @param {string} id - 字体 id
+	 * @returns {void}
+	 */
+	const askDeleteFont = (id) => {
+		const meta = fonts.find(f => f.id === id);
+		if (!meta) return;
+		openConfirm({
+			message: `確定刪除字體「${meta.name}」？此操作不可撤銷。`,
+			okText: '刪除',
+			onOk: () => doDeleteFont(id)
+		});
+	};
+
+	/**
+	 * 执行字体删除：移出元数据、删二进制、移除 FontFace；
+	 * 若删的是当前字体则回退默认。
 	 * @param {string} id - 字体 id
 	 * @returns {Promise<void>}
 	 */
-	const askDeleteFont = async (id) => {
-		const meta = fonts.find(f => f.id === id);
-		if (!meta) return;
-		if (!confirm(`刪除字體「${meta.name}」？`)) return;
+	const doDeleteFont = async (id) => {
+		if (!id) return;
 
 		fonts = fonts.filter(f => f.id !== id);
 		saveFontMeta(fonts);
@@ -4721,17 +4924,16 @@ URN: ctp:huainanzi/yao-lve
 	   三十、字体与关于弹框事件
 	   ============================================================ */
 	fontBtn.addEventListener('click', () => {
-		fontDialogMask.hidden = false;
+		showDialog(fontDialogMask);
 	});
 
 	fontDialogX.addEventListener('click', () => {
-		fontDialogMask.hidden = true;
+		hideDialog(fontDialogMask);
 		closeFontDropdown();
 	});
 
-	fontDialogMask.addEventListener('click', (e) => {
-		if (e.target !== fontDialogMask) return;
-		fontDialogMask.hidden = true;
+	bindBackdropClose(fontDialogMask, () => {
+		hideDialog(fontDialogMask);
 		closeFontDropdown();
 	});
 
@@ -4750,16 +4952,14 @@ URN: ctp:huainanzi/yao-lve
 	});
 
 	aboutBtn.addEventListener('click', () => {
-		aboutMask.hidden = false;
+		showDialog(aboutMask);
 	});
 
 	aboutX.addEventListener('click', () => {
-		aboutMask.hidden = true;
+		hideDialog(aboutMask);
 	});
 
-	aboutMask.addEventListener('click', (e) => {
-		if (e.target === aboutMask) aboutMask.hidden = true;
-	});
+	bindBackdropClose(aboutMask, () => hideDialog(aboutMask));
 
 	/* ============================================================
 	   三十·二、调节抽屉事件
@@ -4774,9 +4974,11 @@ URN: ctp:huainanzi/yao-lve
 	/* ============================================================
 	   三十一、启动
 	   先初始化两项存储（Tauri 下需读取文件），再恢复字号、列距、字距、
-	   初始化页签、字体与文本，最后首绘。
+	   填充版本号、初始化页签、字体与文本，最后首绘。
 	   ============================================================ */
 	(async () => {
+		el('appVersion').textContent = APP_VERSION;
+
 		await store.init();
 		await fontStorage.init();
 
