@@ -258,7 +258,9 @@ SPDX-FileCopyrightText: 2026  微玄
 	}
 	
 	.toolbar-foot .meta {
-		justify-self: start;
+		/* 用 justify-self: start 的话其中默认附带的 stretch 会
+		   让 grid item 宽度按内容宽度（fit-content）计算 */
+		text-align: start;
 		opacity: .55;
 		white-space: nowrap;
 		overflow: hidden;
@@ -267,7 +269,9 @@ SPDX-FileCopyrightText: 2026  微玄
 	}
 	
 	#saved {
-		justify-self: end;
+		/* 用 justify-self: end 的话其中默认附带的 stretch 会
+		   让 grid item 宽度按内容宽度（fit-content）计算 */
+		text-align: end;
 		color: #6b5d43;
 		transition: opacity .3s;
 		white-space: nowrap;
@@ -4041,50 +4045,55 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		return sum([...whitespace].map(indentWeightOf));
 	};
 	
-	// /**
-	//  * 将段落数组转为竖排 DOM 片段。
-	//  * 每个自然段包成 .para；段内每个逻辑行（\n 分隔）包成 .line，
-	//  * 行首空白折算为 padding-inline-start 形成悬挂缩进。
-	//  * 空段落/空行以零宽空格占位。
-	//  * @param {string[]} paras - 段落数组
-	//  * @returns {DocumentFragment} 含若干 .para 的片段
-	//  */
-	// const toTextFragment = (paras) => {
-	// 	const frag = document.createDocumentFragment();
-	// 	
-	// 	paras.forEach(para => {
-	// 		const paraEl = document.createElement('div');
-	// 		paraEl.className = 'para';
-	// 		
-	// 		if (para === '') {
-	// 			const lineEl = document.createElement('div');
-	// 			lineEl.className = 'line';
-	// 			lineEl.textContent = '\u200B';
-	// 			paraEl.appendChild(lineEl);
-	// 		} else {
-	// 			para.split(/\r?\n/).forEach(line => {
-	// 				const lineEl = document.createElement('div');
-	// 				lineEl.className = 'line';
-	// 				
-	// 				const m = line.match(/^[\s\u3000\u00a0]+/);
-	// 				if (m) {
-	// 					const indentEm = computeIndent(m[0]);
-	// 					if (indentEm > 0) lineEl.style.paddingInlineStart = indentEm + 'em';
-	// 					const rest = line.slice(m[0].length);
-	// 					lineEl.textContent = rest === '' ? '\u200B' : rest;
-	// 				} else {
-	// 					lineEl.textContent = line === '' ? '\u200B' : line;
-	// 				}
-	// 				
-	// 				paraEl.appendChild(lineEl);
-	// 			});
-	// 		}
-	// 		
-	// 		frag.appendChild(paraEl);
-	// 	});
-	// 	
-	// 	return frag;
-	// };
+	/**
+	 * 将 splitWithOffsets 的段落结构转为竖排 DOM 片段，
+	 * 同时产出每个 .line 的位置信息。纯函数：不读写模块作用域。
+	 *
+	 * 每个自然段包成 .para；段内每个逻辑行 (\n 分隔) 包成 .line，
+	 * 行首空白折算为 padding-inline-start 形成悬挂缩进，
+	 * 并写入 data-indent 留底。
+	 *
+	 * @param {{lines: {text: string, offset: number}[]}[]} paras - 带偏移的段落数组
+	 * @returns {{frag: DocumentFragment, locations: WeakMap<HTMLElement, {lineOffset: number, indentLen: number, rawLength: number}>}}
+	 *   frag 为含若干 .para 的片段；locations 为 .line 元素到位置信息的映射
+	 */
+	const toTextFragment = (paras) => {
+		const frag = document.createDocumentFragment();
+		const locations = new WeakMap();
+		
+		paras.forEach(para => {
+			const paraEl = document.createElement('div');
+			paraEl.className = 'para';
+			
+			para.lines.forEach(line => {
+				const lineEl = document.createElement('div');
+				lineEl.className = 'line';
+				
+				const m = line.text.match(/^[\s\u3000\u00a0]+/);
+				const indentChars = m ? m[0] : '';
+				const content = line.text.slice(indentChars.length);
+				
+				if (indentChars) {
+					lineEl.dataset.indent = indentChars;
+					lineEl.style.paddingInlineStart = computeIndent(indentChars) + 'em';
+				}
+				
+				lineEl.textContent = content === '' ? '\u200B' : content;
+				
+				locations.set(lineEl, {
+					lineOffset: line.offset,
+					indentLen: indentChars.length,
+					rawLength: line.text.length,
+				});
+				
+				paraEl.appendChild(lineEl);
+			});
+			
+			frag.appendChild(paraEl);
+		});
+		
+		return { frag, locations };
+	};
 	
 	/* ============================================================
 	   五、书籍数据
@@ -4971,39 +4980,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		}
 		
 		const paras = splitWithOffsets(text);
-		const frag = document.createDocumentFragment();
-		
-		paras.forEach(para => {
-			const paraEl = document.createElement('div');
-			paraEl.className = 'para';
-			
-			para.lines.forEach(line => {
-				const lineEl = document.createElement('div');
-				lineEl.className = 'line';
-				
-				const m = line.text.match(/^[\s\u3000\u00a0]+/);
-				const indentChars = m ? m[0] : '';
-				const content = line.text.slice(indentChars.length);
-				
-				if (indentChars) {
-					lineEl.dataset.indent = indentChars;
-					lineEl.style.paddingInlineStart = computeIndent(indentChars) + 'em';
-				}
-				
-				lineEl.textContent = content === '' ? '\u200B' : content;
-				
-				lineLocations.set(lineEl, {
-					lineOffset: line.offset,
-					indentLen: indentChars.length,
-					rawLength: line.text.length,
-				});
-				
-				paraEl.appendChild(lineEl);
-			});
-			
-			frag.appendChild(paraEl);
-		});
-		
+		const { frag, locations } = toTextFragment(paras);
+		lineLocations = locations;
 		preview.appendChild(frag);
 		countEl.textContent = countVisibleChars(text);
 		colsEl.textContent = countCols(splitParagraphs(text));
