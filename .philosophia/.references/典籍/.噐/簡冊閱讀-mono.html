@@ -44,6 +44,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		--panel: #efe8da;
 		--ink: #26221d;
 		--line: rgba(0,0,0,.12);
+		--input-font-size: 15px;
 	}
 	
 	* { box-sizing: border-box; }
@@ -412,6 +413,150 @@ SPDX-FileCopyrightText: 2026  微玄
 		background: transparent;
 	}
 	
+	/* ============ 输入框左侧指示器与气泡 ============ */
+	.input-stack {
+		flex: 1;
+		position: relative;
+		display: flex;
+		min-height: 0;
+	}
+	
+	/* 测量层：与 #input 占同一矩形，高度由 #input 撑出。
+	   大头针挂在它上面，top: 25% 即输入框高度的 25%。
+	   高度由 --measure-height 决定（定位时钉住的输入框高度）。
+	   未定义时回退 100%，即跟随 .input-stack。 */
+	.measure-frame {
+		position: absolute;
+		
+		// inset: 0;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: var(--measure-height, 100%);
+		
+		pointer-events: none;
+		z-index: 1;
+	}
+	
+	/* 常驻测量镜像：与 #input 同宽、同字号、同 padding、同折行规则，
+	   不可见但可被 getBoundingClientRect 测量。 */
+	.measure-mirror {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		padding: .7rem .8rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		box-sizing: border-box;
+		font-family: inherit;
+		font-size: var(--input-font-size);
+		line-height: 1.7;
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+		word-break: break-word;
+		visibility: hidden;
+		pointer-events: none;
+	}
+	
+	/* 大头针指示器：按钮区域固定 18×18，SVG 贴右侧显示，
+	   左侧多出的透明区域同样可点击，但不显示小手光标。 */
+	.point-indicator {
+		position: absolute;
+		left: 0;
+		top: 25%;
+		transform: translate(-100%, -66.67%);
+		pointer-events: auto;
+		width: 18px;
+		height: 18px;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: var(--ink);
+		cursor: default;
+		opacity: .35;
+		z-index: 10;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+		user-select: none;
+		transition: opacity .2s;
+	}
+	
+	.point-indicator svg {
+		width: var(--point-indicator-width, 6px);
+		height: calc(var(--point-indicator-width, 6px) * 3);
+		display: block;
+	}
+	
+	/* 竖排气泡：外层只管定位与外观；内层 span 承载竖排文字，
+	   高度由 span 自身按内容算出，避开绝对定位 + 竖排 auto 高度的怪异行为。 */
+	.point-bubble {
+		position: absolute;
+		left: 1em;
+		top: calc(25% + 0.9em);
+		transform: translateY(-100%);
+		padding: .55em .6em;
+		background: var(--paper);
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		box-shadow: 2px 2px 6px rgba(0,0,0,.05);
+		
+		max-height: var(--bubble-max-height, 85vh);
+		max-width: calc(var(--font-size) * var(--line-gap) * 4);
+		
+		opacity: 0;
+		transition: opacity .4s ease;
+		z-index: 21;
+		pointer-events: none;
+		user-select: none;
+		
+		font-size: var(--input-font-size); /* 旧浏览器的回退（不支持 max() 时用文本框字号） */
+		font-size: max(calc(var(--font-size) * .7), var(--input-font-size));
+	}
+	
+	.point-bubble-text {
+		display: block;
+		font-family: inherit;
+		font-size: 1em;
+		line-height: var(--line-gap);
+		letter-spacing: var(--letter-gap);
+		writing-mode: vertical-rl;
+		text-orientation: mixed;
+		white-space: normal;
+		word-break: break-word;
+		overflow-wrap: break-word;
+		opacity: .6;
+	}
+	
+	.point-bubble[hidden] { display: none; }
+	
+	.point-bubble.visible { opacity: 1; }
+	
+	/* 正常显示时才阻挡事件、允许选字 */
+	.point-bubble.interactive {
+		pointer-events: auto;
+		user-select: text;
+	}
+	
+	/* 指向左侧指示器的小箭头：垂直中心与指示器中心齐平。
+	   尺寸与偏移均以 em 计，随字号调节条一同缩放。 */
+	.point-bubble::before {
+		content: '';
+		position: absolute;
+		left: -0.28em;
+		bottom: 0.9em;
+		transform: translateY(50%) rotate(45deg);
+		width: 0.5em;
+		height: 0.5em;
+		background: var(--paper);
+		border-left: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+		border-bottom-left-radius: 2px;
+	}
+	
 	#input {
 		flex: 1;
 		width: 100%;
@@ -422,7 +567,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		background: #fffdf8;
 		color: inherit;
 		font-family: inherit;
-		font-size: 15px;
+		font-size: var(--input-font-size);
 		line-height: 1.7;
 		outline: none;
 	}
@@ -695,7 +840,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	
 	.close-dialog .dialog-btn { align-self: flex-end; }
 	
-	/* ============ 通用确认框（笔记删除 / 示例覆盖 / 字体删除共用） ============ */
+	/* ============ 通用确认框 ============ */
 	.confirm-dialog {
 		padding: 1.2rem;
 		width: min(90vw, 340px);
@@ -717,7 +862,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		background: rgba(150,40,30,.08);
 	}
 	
-	/* ============ 字体弹框 / 关于弹框 / 源碼快照弹框（共用面板） ============ */
+	/* ============ 字体弹框 / 关于弹框 / 源碼快照弹框 ============ */
 	.dialog-box {
 		padding: 1.2rem;
 		width: min(90vw, 380px);
@@ -854,7 +999,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		.preview { padding: 1.2rem 1.2rem; }
 		.toolbar { padding: .4rem .7rem .45rem; }
 		.input-area { flex-basis: 25vh; padding: .5rem .7rem .65rem; }
-		#input { font-size: 14px; }
+		:root { --input-font-size: 14px; }
 	}
 	
 	/* 极窄屏：隐藏字数，交由省略号兜底。235px 为估计阈值，先取此值。 */
@@ -908,8 +1053,23 @@ SPDX-FileCopyrightText: 2026  微玄
 					<button id="clear">清空</button>
 				</div>
 			</div>
-			<textarea id="input" spellcheck="false"
-				placeholder="在此输入文本，可点击「示例」参考效果。"></textarea>
+			<div class="input-stack">
+				<textarea id="input" spellcheck="false"
+					placeholder="在此输入文本，可点击「示例」参考效果。"></textarea>
+				<div class="measure-frame" aria-hidden="true">
+					<div class="measure-mirror" id="measureMirror"></div>
+					<button class="point-indicator" id="pointIndicator" type="button" aria-label="定位提示">
+						<svg viewBox="0 0 10 20" aria-hidden="true">
+							<circle cx="5" cy="4.2" r="3.4" fill="currentColor" />
+							<line x1="5" y1="7.6" x2="5" y2="18.6"
+								stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+						</svg>
+					</button>
+				</div>
+				<div class="point-bubble" id="pointBubble" hidden>
+					<span class="point-bubble-text">双击上方冊览，内容即得定位。</span>
+				</div>
+			</div>
 		</div>
 	</div>
 	
@@ -3528,7 +3688,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	   〇、应用配置
 	   全局常量集中于此，便于统一修改。
 	   ============================================================ */
-	const APP_VERSION = '0.1.1';   /* 版本号，关于弹框引用 */
+	const APP_VERSION = '0.2.2';
 	
 	/* 存储写入防抖间隔（毫秒）。输入与页签变更都按此延迟落盘。 */
 	const SAVE_DEBOUNCE_MS = 400;
@@ -3597,6 +3757,10 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	const sourceDialogMask  = el('sourceDialogMask');  /* 源碼快照弹框遮罩 */
 	const sourceDialogX     = el('sourceDialogX');     /* 源碼快照弹框关闭 */
 	const sourceDialogText  = el('sourceDialogText');  /* 源碼快照只读文本域 */
+	
+	const measureMirror  = el('measureMirror');  /* 常驻测量镜像 */
+	const pointIndicator = el('pointIndicator'); /* 输入框左侧的大头针指示器 */
+	const pointBubble    = el('pointBubble');    /* 指示器旁的竖排提示气泡 */
 	
 	/* ============================================================
 	   二、存储键
@@ -4184,6 +4348,9 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	
 	/* 每个 .line 元素 -> { lineOffset, indentLen, rawLength } 的位置信息，随 render 重建。 */
 	let lineLocations = new WeakMap();
+	
+	/* 定位針 📍︎ 所出气泡 - 唯一外部可变状态：当前计时器句柄。状态不作變量、以 DOM 上的實際狀態爲準。 */
+	let bubbleTimer = null;
 	
 	/**
 	 * 按 id 查找页签对象。
@@ -4958,7 +5125,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	
 	/**
 	 * 将输入框文本渲染成竖排；空文本则显示占位提示。
-	 * 同时重建 lineLocations，供双击定位使用。
+	 * 同时接管 toTextFragment 产出的位置映射，供双击定位使用。
 	 * @returns {void}
 	 */
 	const render = () => {
@@ -5083,7 +5250,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	
 	/**
 	 * 把 textarea 滚动到指定字符所在行垂直靠上四分之一处并选中该处。
-	 * 用隐藏镜像（mirror）让浏览器排一次版，量出目标字符的 Y 坐标，
+	 * 用常驻的 .measure-mirror 让浏览器排一次版，量出目标字符的 Y 坐标，
 	 * 不手算字体度量。
 	 * @param {number} offset - textarea.value 中的字符偏移
 	 * @returns {void}
@@ -5092,40 +5259,27 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		const len = input.value.length;
 		const target = Math.max(0, Math.min(offset, len));
 		
-		/* 隐藏镜像：复制影响排版的全部样式，塞入「前缀 + 标记 + 后缀」。 */
-		const cs = getComputedStyle(input);
-		const mirror = document.createElement('div');
-		const copies = [
-			'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing',
-			'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-			'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
-			'boxSizing', 'whiteSpace', 'wordWrap', 'overflowWrap', 'tabSize',
-		];
-		copies.forEach(p => { mirror.style[p] = cs[p]; });
-		mirror.style.position = 'absolute';
-		mirror.style.top = '0';
-		mirror.style.left = '-99999px';
-		mirror.style.visibility = 'hidden';
-		mirror.style.width = input.clientWidth + 'px';
-		mirror.style.whiteSpace = 'pre-wrap';
-		mirror.style.overflowWrap = 'break-word';
-		mirror.style.wordBreak = 'break-word';
-		
-		mirror.textContent = input.value.slice(0, target);
+		measureMirror.replaceChildren();
+		measureMirror.appendChild(document.createTextNode(input.value.slice(0, target)));
 		const marker = document.createElement('span');
 		marker.textContent = '\u200B';
-		mirror.appendChild(marker);
-		mirror.appendChild(document.createTextNode(input.value.slice(target)));
+		measureMirror.appendChild(marker);
+		measureMirror.appendChild(document.createTextNode(input.value.slice(target)));
 		
-		document.body.appendChild(mirror);
-		const markerTop = marker.getBoundingClientRect().top - mirror.getBoundingClientRect().top;
-		document.body.removeChild(mirror);
+		const markerTop = marker.getBoundingClientRect().top - measureMirror.getBoundingClientRect().top;
 		
+		const cs = getComputedStyle(input);
 		const lineHeight = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+		
+		/* 在 focus 之前读高度：此时键盘已因双击预览而收起，读到的是「无键盘」的大值。
+		   focus 会重新弹键盘，之后 clientHeight 会变小，不再作为基准。 */
+		const anchorHeight = input.clientHeight;
+		document.documentElement.style.setProperty('--measure-height', anchorHeight + 'px');
+		
 		input.focus();
 		input.setSelectionRange(target, target);
-		/* 目标行落在文本框高度的上四分之一处；+ lineHeight/2 让行中心对齐。 */
-		input.scrollTop = markerTop - input.clientHeight * 0.25 + lineHeight / 2;
+		/* 光标落位与大头针 25% 共用同一个 anchorHeight，键盘弹出后两者都不再动 */
+		input.scrollTop = markerTop - anchorHeight * 0.25 + lineHeight / 2;
 	};
 	
 	preview.addEventListener('dblclick', (e) => {
@@ -5135,6 +5289,170 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		e.preventDefault();
 		focusTextareaAt(offset);
 	});
+	
+	/* ============================================================
+	   二十·三、指示器气泡状态机（数据驱动）
+	   规则与操作全部写成纯数据表；读、写各收拢到一个函数里。
+	     - BUBBLE_TRANSITIONS：phase × event → nextPhase | null
+	     - BUBBLE_PHASE_OPS：  phase → { visible, interactive, hidden, delay }
+	     - readBubblePhase()：  唯一读 DOM 的函数，返回当前 phase 字符串
+	     - applyBubbleOps()：   唯一写 DOM 的函数，按 ops 改类名、hidden、计时器
+	     - dispatchBubbleEvent()：只做「读 → reduce → opsFor → apply」，自身不写状态
+	   ============================================================ */
+	
+	/* 规则表：从哪个状态，遇到哪个事件，去哪个状态。null 表示不处理。 */
+	const BUBBLE_TRANSITIONS = {
+		'hidden':     { 'press': 'fading-in',  'tick': null,           'outside-click': null },
+		'fading-in':  { 'press': 'fading-in',  'tick': 'shown',        'outside-click': null },
+		'shown':      { 'press': 'shown',      'tick': 'fading-out',   'outside-click': 'fading-out' },
+		'fading-out': { 'press': 'fading-in',  'tick': 'hidden',       'outside-click': null },
+	};
+	
+	/* 操作表：每个 phase 对应的目标外观与计时（毫秒，null 表示不计时）。 */
+	const BUBBLE_PHASE_OPS = {
+		'hidden':     { visible: false, interactive: false, hidden: true,  delay: null },
+		'fading-in':  { visible: true,  interactive: false, hidden: false, delay: 400  },
+		'shown':      { visible: true,  interactive: true,  hidden: false, delay: 2000 },
+		'fading-out': { visible: false, interactive: false, hidden: false, delay: 400  },
+	};
+	
+	/**
+	 * 读当前气泡 phase。状态全部记录在 DOM 上：
+	 *   hidden 属性为 true                     → hidden
+	 *   有 .interactive                        → shown
+	 *   有 .visible                            → fading-in
+	 *   其余（hidden 为 false 且两个类都没有）  → fading-out
+	 * @returns {'hidden'|'fading-in'|'shown'|'fading-out'}
+	 */
+	const readBubblePhase = () => {
+		if (pointBubble.hidden) return 'hidden';
+		if (pointBubble.classList.contains('interactive')) return 'shown';
+		if (pointBubble.classList.contains('visible')) return 'fading-in';
+		return 'fading-out';
+	};
+	
+	/**
+	 * 规则函数：给定当前 phase 与事件，返回下一 phase 或 null。
+	 * @param {'hidden'|'fading-in'|'shown'|'fading-out'} phase
+	 * @param {'press'|'tick'|'outside-click'} event
+	 * @returns {'hidden'|'fading-in'|'shown'|'fading-out'|null}
+	 */
+	const reduceBubble = (phase, event) =>
+		BUBBLE_TRANSITIONS[phase]?.[event] ?? null;
+	
+	/**
+	 * 查表：给定 phase 返回其目标操作描述。纯数据拷贝，不改动原表。
+	 * @param {'hidden'|'fading-in'|'shown'|'fading-out'} phase
+	 * @returns {{visible: boolean, interactive: boolean, hidden: boolean, delay: number|null}}
+	 */
+	const bubbleOpsFor = (phase) => BUBBLE_PHASE_OPS[phase];
+	
+	/**
+	 * 应用操作：按 ops 改 DOM 类名与 hidden，并设置新的计时器。
+	 * 这是本状态机唯一的写函数，其余地方不得直接改气泡 DOM。
+	 * @param {{visible: boolean, interactive: boolean, hidden: boolean, delay: number|null}} ops
+	 * @returns {void}
+	 */
+	const applyBubbleOps = (ops) => {
+		if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = null; }
+		
+		if (ops.hidden) {
+			pointBubble.classList.remove('interactive', 'visible');
+			pointBubble.hidden = true;
+		} else {
+			const wasHidden = pointBubble.hidden;
+			if (wasHidden) {
+				pointBubble.hidden = false;
+				/* 强制一次重排，让初始 opacity:0 生效，过渡才能跑起来 */
+				void pointBubble.offsetWidth;
+			}
+			pointBubble.classList.toggle('visible', ops.visible);
+			pointBubble.classList.toggle('interactive', ops.interactive);
+		}
+		
+		if (ops.delay != null) {
+			bubbleTimer = setTimeout(() => dispatchBubbleEvent('tick'), ops.delay);
+		}
+	};
+	
+	/**
+	 * 事件分发：读 → reduce → opsFor → apply。
+	 * 自身不保存任何状态，只按当前 DOM 推断下一步。
+	 * @param {'press'|'tick'|'outside-click'} event
+	 * @returns {void}
+	 */
+	function dispatchBubbleEvent(event) {
+		const phase = readBubblePhase();
+		const next = reduceBubble(phase, event);
+		if (!next) return;
+		applyBubbleOps(bubbleOpsFor(next));
+	}
+	
+	/* 指示器按下：交给状态机处理 */
+	pointIndicator.addEventListener('pointerdown', () => dispatchBubbleEvent('press'));
+	
+	
+	/* 外部单击：气泡与小标志之外的位置；是否响应由规则表决定 */
+	document.addEventListener('click', (e) => {
+		if (pointBubble.contains(e.target)) return;
+		if (pointIndicator.contains(e.target)) return;
+		dispatchBubbleEvent('outside-click');
+	}, true);
+	
+	/* ============================================================
+	   二十·四、指示器尺寸自适应
+	   宽度取 #input 字号的一半（整体高度即约等于一行文字大小），
+	   并受左侧 padding 约束，避免撑出画面边缘。
+	   宽度写在指示器自身的 CSS 变量上，不改动原有 UI 布局。
+	   ============================================================ */
+	const inputArea = input.closest('.input-area');
+	
+	/**
+	 * 按字号与左侧 padding 计算指示器宽度并写入其自身 CSS 变量。
+	 * 线缩短后可略大：上限 9px（高度 27px），下限 4px，不超过 padding 的 90%。
+	 * @returns {void}
+	 */
+	const updatePointIndicatorSize = () => {
+		const fontSize = parseFloat(getComputedStyle(input).fontSize) || 15;
+		const padLeft  = parseFloat(getComputedStyle(inputArea).paddingLeft) || 12;
+		const byFont   = fontSize * 0.55;
+		const bySpace  = padLeft * 0.9;
+		const size = Math.max(4, Math.min(byFont, bySpace, 6));
+		pointIndicator.style.setProperty('--point-indicator-width', size + 'px');
+	};
+	
+	/**
+	 * 把气泡最大高度设为当前预览区高度。
+	 * 预览区随窗口变化时同步更新，保证气泡最高与预览区等高。
+	 * @returns {void}
+	 */
+	const updateBubbleMaxHeight = () => {
+		const h = preview.clientHeight;
+		if (h > 0) pointBubble.style.setProperty('--bubble-max-height', h + 'px');
+	};
+	
+	updatePointIndicatorSize();
+	updateBubbleMaxHeight();
+	window.addEventListener('resize', () => {
+		updatePointIndicatorSize();
+		updateBubbleMaxHeight();
+	});
+	
+	
+	/* ============================================================
+	   二十·五、指示器触发区
+	   指示器高度范围内、从软件边缘到输入框左边框的整条区域，
+	   按下即视为点击小标志。
+	   ============================================================ */
+	/* inputArea.addEventListener('pointerdown', (e) => {
+		const inputRect = input.getBoundingClientRect();
+		if (e.clientX >= inputRect.left) return;
+		
+		const indicatorRect = pointIndicator.getBoundingClientRect();
+		if (e.clientY < indicatorRect.top || e.clientY > indicatorRect.bottom) return;
+		
+		dispatchBubbleEvent('press');
+	}, true); */
 	
 	/* ============================================================
 	   二十一、保存防抖
@@ -5613,6 +5931,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		def.addEventListener('click', () => selectFont(''));
 		
 		fontDropdown.appendChild(def);
+		
 		fonts.forEach(meta => {
 			const row = document.createElement('div');
 			row.className = 'font-option' + (activeFontId === meta.id ? ' active' : '');
@@ -5906,6 +6225,20 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		drawerToggle.textContent = open ? '調節 ▴' : '調節 ▾';
 	});
 	
+	/**
+	 * 「調節」按钮抽屉的收回動作定義。
+	 * 可以添加給 input 或 preview 的 EventListener 、
+	 * 從而令点击輸入框或預覽區時，如果抽屉开着就收起（等价于再点一次「調節」）。
+	 * @returns {void}
+	 */
+	const closeDrawerIfOpen = () => {
+		if (drawer.classList.contains('open')) drawerToggle.click();
+	};
+	
+	/* 目標效果：抽屜展開時，点击輸入框或預覽區會自動再点一次「調節」按鈕。 */
+	input.addEventListener('pointerdown', closeDrawerIfOpen);
+	preview.addEventListener('pointerdown', closeDrawerIfOpen);
+	
 	/* ============================================================
 	   三十一、启动
 	   先初始化两项存储（Tauri 下需读取文件），再恢复字号、列距、字距、
@@ -5935,6 +6268,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		updatePlaceholder();
 		renderTabs();
 		render();
+		/* requestAnimationFrame(() => requestAnimationFrame(pinPointIndicator)); */
+		document.documentElement.style.setProperty('--measure-height', input.clientHeight + 'px');
 	})();
 </script>
 </body>
