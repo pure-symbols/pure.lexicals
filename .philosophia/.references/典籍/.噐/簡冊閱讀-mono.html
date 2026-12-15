@@ -45,6 +45,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		--ink: #26221d;
 		--line: rgba(0,0,0,.12);
 		--input-font-size: 15px;
+		--point-anchor-ratio: .25;
 	}
 	
 	* { box-sizing: border-box; }
@@ -435,7 +436,10 @@ SPDX-FileCopyrightText: 2026  微玄
 		height: var(--measure-height, 100%);
 		
 		pointer-events: none;
-		z-index: 1;
+		
+		/* 提到 21，压过 .toolbar 里 z-index:20 的抽屉；子元素靠自身
+		   pointer-events:auto 恢复事件响应，不靠父级 */
+		z-index: 21;
 	}
 	
 	/* 常驻测量镜像：与 #input 同宽、同字号、同 padding、同折行规则，
@@ -464,7 +468,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	.point-indicator {
 		position: absolute;
 		left: 0;
-		top: 25%;
+		top: calc(var(--point-anchor-ratio) * 100%);
 		transform: translate(-100%, -66.67%);
 		pointer-events: auto;
 		width: 18px;
@@ -496,7 +500,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	.point-bubble {
 		position: absolute;
 		left: 1em;
-		top: calc(25% + 0.9em);
+		top: calc(var(--point-anchor-ratio) * 100% + 0.9em);
 		transform: translateY(-100%);
 		padding: .55em .6em;
 		background: var(--paper);
@@ -1065,9 +1069,9 @@ SPDX-FileCopyrightText: 2026  微玄
 								stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
 						</svg>
 					</button>
-				</div>
-				<div class="point-bubble" id="pointBubble" hidden>
-					<span class="point-bubble-text">双击上方冊览，内容即得定位。</span>
+					<div class="point-bubble" id="pointBubble" hidden>
+						<span class="point-bubble-text">双击上方冊览，内容即得定位。</span>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -3661,19 +3665,22 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	</script>
 	
 <script>
+	/* html 對象 */
+	const html = document.documentElement;
+	
 	/**
 	 * 把布尔属性的序列化形式 attr="" 简化为 attr。
 	 * 不用正则；逐个属性以 split/join 做字面替换。
 	 * 注意：属性值或文本内容中若恰好出现与「前导空格 + attr=""」完全相同的字面量，也会被替换。
-	 * @param {string} html - 待处理的 HTML 字符串
+	 * @param {string} htmlCodes - 待处理的 HTML 字符串
 	 * @param {string[]} attrs - 要简化的属性名数组
 	 * @returns {string} 替换后的 HTML 字符串
 	 */
-	const simpleSelfTidy = (html, attrs) => {
+	const simpleSelfTidy = (htmlCodes, attrs) => {
 		/* 边界：若某浏览器以换行等非空格分隔属性，此处的「前导空格」模式将无法命中。 */
 		const tidyOne = (codes, name) => codes.split(` ${name}=""`).join(` ${name}`);
 		
-		return attrs.reduce(tidyOne, html);
+		return attrs.reduce(tidyOne, htmlCodes);
 	};
 	
 	/* 在任何 DOM 操作之前，抓取加载时的完整 DOM 快照。
@@ -3682,13 +3689,13 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	   经 simpleSelfTidy 处理后，hidden="" / readonly="" 简化为 hidden / readonly。 */
 	const ORIGINAL_SOURCE_SNAPSHOT =
 		'<!DOCTYPE html>\n' +
-		simpleSelfTidy(document.documentElement.outerHTML, ['hidden', 'readonly']);
+		simpleSelfTidy(html.outerHTML, ['hidden', 'readonly']);
 	
 	/* ============================================================
 	   〇、应用配置
 	   全局常量集中于此，便于统一修改。
 	   ============================================================ */
-	const APP_VERSION = '0.2.2';
+	const APP_VERSION = '0.2.3';
 	
 	/* 存储写入防抖间隔（毫秒）。输入与页签变更都按此延迟落盘。 */
 	const SAVE_DEBOUNCE_MS = 400;
@@ -4093,8 +4100,12 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	const fontStorage = isTauri() ? createTauriFontStorage() : createBrowserFontStorage();
 	
 	/* ============================================================
-	   四、纯工具函数
-	   无副作用，输入决定输出，便于单独理解与测试。
+	   四、工具函数
+	   ============================================================ */
+	
+	/* ============================================================
+	   四·一、纯工具函数
+	   真正的纯函数：输出只取决于入参，不读写任何外部状态。
 	   ============================================================ */
 	
 	/**
@@ -4258,6 +4269,22 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		
 		return { frag, locations };
 	};
+	
+	
+	/* ============================================================
+	   四·二、只读 DOM 的工具
+	   读外部状态（计算样式、元素属性等），自身不修改任何东西。
+	   与「四」的区别：输出依赖运行时 DOM，不满足「同一输入恒得同一输出」。
+	   ============================================================ */
+	
+	/**
+	 * 读元素计算样式里的一个 CSS 自定义属性。
+	 * @param {string} name - 变量名，含 -- 前缀
+	 * @param {HTMLElement} [env=html] - 读取其计算样式的元素，默认根元素
+	 * @returns {string} 值（已去首尾空白）；变量未定义时返回空串
+	 */
+	const readCssVar = (name, env = html) =>
+		getComputedStyle(env).getPropertyValue(name).trim();
 	
 	/* ============================================================
 	   五、书籍数据
@@ -5274,12 +5301,13 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		/* 在 focus 之前读高度：此时键盘已因双击预览而收起，读到的是「无键盘」的大值。
 		   focus 会重新弹键盘，之后 clientHeight 会变小，不再作为基准。 */
 		const anchorHeight = input.clientHeight;
-		document.documentElement.style.setProperty('--measure-height', anchorHeight + 'px');
+		html.style.setProperty('--measure-height', anchorHeight + 'px');
 		
 		input.focus();
 		input.setSelectionRange(target, target);
 		/* 光标落位与大头针 25% 共用同一个 anchorHeight，键盘弹出后两者都不再动 */
-		input.scrollTop = markerTop - anchorHeight * 0.25 + lineHeight / 2;
+		const ratio = parseFloat(readCssVar('--point-anchor-ratio', env = html)) || 0.25;
+		input.scrollTop = markerTop - anchorHeight * ratio + lineHeight / 2;
 	};
 	
 	preview.addEventListener('dblclick', (e) => {
@@ -5543,7 +5571,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	 * @returns {void}
 	 */
 	const applyFontSize = (v) => {
-		document.documentElement.style.setProperty('--font-size', v + 'px');
+		html.style.setProperty('--font-size', v + 'px');
 		fsv.textContent = v;
 		fs.value = v;
 	};
@@ -5554,7 +5582,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	 * @returns {void}
 	 */
 	const applyLineGap = (v) => {
-		document.documentElement.style.setProperty('--line-gap', v);
+		html.style.setProperty('--line-gap', v);
 		lgv.textContent = v;
 		lg.value = v;
 	};
@@ -5565,7 +5593,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	 * @returns {void}
 	 */
 	const applyLetterGap = (v) => {
-		document.documentElement.style.setProperty('--letter-gap', v + 'em');
+		html.style.setProperty('--letter-gap', v + 'em');
 		lsv.textContent = v;
 		ls.value = v;
 	};
@@ -6269,7 +6297,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		renderTabs();
 		render();
 		/* requestAnimationFrame(() => requestAnimationFrame(pinPointIndicator)); */
-		document.documentElement.style.setProperty('--measure-height', input.clientHeight + 'px');
+		html.style.setProperty('--measure-height', input.clientHeight + 'px');
 	})();
 </script>
 </body>
