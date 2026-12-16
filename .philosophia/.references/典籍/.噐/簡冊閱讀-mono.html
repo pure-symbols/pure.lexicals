@@ -35,6 +35,7 @@ SPDX-FileCopyrightText: 2026  微玄
 
 <title>簡冊閱讀</title>
 <style>
+	
 	/* ============ 主题变量：字号、列距、字距、纸色、墨色、分隔线 ============ */
 	:root {
 		--font-size: 20px;
@@ -422,10 +423,11 @@ SPDX-FileCopyrightText: 2026  微玄
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		color: var(--lock-color);
+		color: var(--ink);
+		opacity: var(--lock-opacity);
 		background: transparent;
-		--lock-color-unlock: rgba(0, 0, 0, .35); /* 🔓解鎖時淺色 */
-		--lock-color-locked: rgba(0, 0, 0, .63); /* 🔒上鎖時深色 */
+		--lock-opacity-unlock: .35; /* 🔓解鎖之淺色 */
+		--lock-opacity-locken: .63; /* 🔒上鎖之深色 */
 		transform: scaleX(-1); /* 順斷逆用 */
 		transform-origin: center;
 		border: none;
@@ -441,34 +443,31 @@ SPDX-FileCopyrightText: 2026  微玄
 		display: block;
 	}
 	
-	/* 形状与颜色分两个维度：
-	     - 颜色只看 locked（浅 = 未锁，深 = 已锁），悬停不改变颜色；
-	     - 形状看 locked 与 hover 的异或，悬停时显示相反形状；
-	     - .suppress-hover 抑制悬停反转，点击后到鼠标离开前生效。 */
+	/* 🔓解鎖淺、🔒上鎖深，只指不點只變形狀不變淺深。 */
 	.lock-btn {
 		--lock-open-display: block;
 		--lock-closed-display: none;
-		--lock-color: var(--lock-color-unlock);
+		--lock-opacity: var(--lock-opacity-unlock);
 	}
 	
 	.lock-btn.locked {
 		--lock-open-display: none;
 		--lock-closed-display: block;
-		--lock-color: var(--lock-color-locked);
+		--lock-opacity: var(--lock-opacity-locken);
 	}
 	
-	/* 未锁 + 悬停：闭锁形状、浅色（颜色不变，只有形状變） */
+	/* 未锁 + 悬停：闭锁形状、浅色（不变色、只变形） */
 	.lock-btn:not(.suppress-hover):hover {
 		--lock-open-display: none;
 		--lock-closed-display: block;
-		--lock-color: var(--lock-color-unlock);
+		--lock-opacity: var(--lock-opacity-unlock);
 	}
 	
-	/* 已锁 + 悬停：开锁形状、深色（颜色不变，只有形状變） */
+	/* 已锁 + 悬停：开锁形状、深色（不变色、只变形） */
 	.lock-btn.locked:not(.suppress-hover):hover {
 		--lock-open-display: block;
 		--lock-closed-display: none;
-		--lock-color: var(--lock-color-locked);
+		--lock-opacity: var(--lock-opacity-locken);
 	}
 	
 	.lock-btn .lock-shackle-open { display: var(--lock-open-display); }
@@ -1070,6 +1069,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	@media (max-width: 235px) {
 		.toolbar-foot .meta { visibility: hidden; }
 	}
+	
 </style>
 </head>
 <body>
