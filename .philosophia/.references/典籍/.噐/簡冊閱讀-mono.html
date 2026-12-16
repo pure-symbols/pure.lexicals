@@ -414,6 +414,66 @@ SPDX-FileCopyrightText: 2026  微玄
 		background: transparent;
 	}
 	
+	/* ============ 编辑锁定按钮 ============ */
+	.input-head button.lock-btn {
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--lock-color);
+		background: transparent;
+		--lock-color-unlock: rgba(0, 0, 0, .35); /* 🔓解鎖時淺色 */
+		--lock-color-locked: rgba(0, 0, 0, .63); /* 🔒上鎖時深色 */
+		transform: scaleX(-1); /* 順斷逆用 */
+		transform-origin: center;
+		border: none;
+	}
+	
+	.input-head button.lock-btn:hover { background: transparent; }
+	
+	.input-head button.lock-btn[hidden] { display: none; }
+	
+	.lock-btn svg {
+		width: 16px;
+		height: 16px;
+		display: block;
+	}
+	
+	/* 形状与颜色分两个维度：
+	     - 颜色只看 locked（浅 = 未锁，深 = 已锁），悬停不改变颜色；
+	     - 形状看 locked 与 hover 的异或，悬停时显示相反形状；
+	     - .suppress-hover 抑制悬停反转，点击后到鼠标离开前生效。 */
+	.lock-btn {
+		--lock-open-display: block;
+		--lock-closed-display: none;
+		--lock-color: var(--lock-color-unlock);
+	}
+	
+	.lock-btn.locked {
+		--lock-open-display: none;
+		--lock-closed-display: block;
+		--lock-color: var(--lock-color-locked);
+	}
+	
+	/* 未锁 + 悬停：闭锁形状、浅色（颜色不变，只有形状變） */
+	.lock-btn:not(.suppress-hover):hover {
+		--lock-open-display: none;
+		--lock-closed-display: block;
+		--lock-color: var(--lock-color-unlock);
+	}
+	
+	/* 已锁 + 悬停：开锁形状、深色（颜色不变，只有形状變） */
+	.lock-btn.locked:not(.suppress-hover):hover {
+		--lock-open-display: block;
+		--lock-closed-display: none;
+		--lock-color: var(--lock-color-locked);
+	}
+	
+	.lock-btn .lock-shackle-open { display: var(--lock-open-display); }
+	.lock-btn .lock-shackle-closed { display: var(--lock-closed-display); }
+	
 	/* ============ 输入框左侧指示器与气泡 ============ */
 	.input-stack {
 		flex: 1;
@@ -1003,7 +1063,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		.preview { padding: 1.2rem 1.2rem; }
 		.toolbar { padding: .4rem .7rem .45rem; }
 		.input-area { flex-basis: 25vh; padding: .5rem .7rem .65rem; }
-		:root { --input-font-size: 14px; }
+		:root { --input-font-size: 14px; --point-anchor-ratio: .3; }
 	}
 	
 	/* 极窄屏：隐藏字数，交由省略号兜底。235px 为估计阈值，先取此值。 */
@@ -1053,6 +1113,17 @@ SPDX-FileCopyrightText: 2026  微玄
 					<button id="redoBtn" class="icon-btn" type="button" title="重做">↷</button>
 				</div>
 				<div class="btns">
+					<button class="lock-btn" id="lockBtn" type="button" title="锁定/解锁" aria-label="锁定">
+						<svg viewBox="0 0 20 20" aria-hidden="true">
+							<rect x="3" y="10" width="14" height="7" rx="1" fill="currentColor" />
+							<path class="lock-shackle-open"
+								d="M 6 10 V 7 A 4 4 0 0 1 14 7 V 5"
+								fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+							<path class="lock-shackle-closed"
+								d="M 6 10 V 7 A 4 4 0 0 1 14 7 V 10"
+								fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+						</svg>
+					</button>
 					<button id="sample">示例</button>
 					<button id="clear">清空</button>
 				</div>
@@ -3731,6 +3802,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	
 	const undoBtn   = el('undoBtn');     /* 撤销按钮 */
 	const redoBtn   = el('redoBtn');     /* 重做按钮 */
+	const lockBtn   = el('lockBtn');     /* 编辑锁定按钮 */
 	
 	const fontBtn       = el('fontBtn');       /* 顶部「字體」按钮 */
 	const aboutBtn      = el('aboutBtn');      /* 顶部「關於」按钮 */
@@ -4360,6 +4432,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	   这些是真正可变的部分：页签、文本缓存、当前页签、
 	   询问框的回调，以及字体元数据与已注册的 FontFace。
 	   ============================================================ */
+	
 	let tabs = [];          /* [{ id, type: 'book' | 'free', name: string | null }] */
 	let texts = {};         /* id -> 当前文本 */
 	let activeId = null;    /* 当前激活页签 id */
@@ -4414,14 +4487,24 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	};
 	
 	/**
-	 * 页签的显示名：书籍带书名号，自由编辑用自定义名或默认编号。
-	 * @param {{id: string, type: string, name: string|null}} tab - 页签对象
+	 * 判断页签是否只读（书籍天然只读；自由编辑看 locked 字段）。
+	 * @param {{id: string, type: string, locked?: boolean}} tab - 页签对象
+	 * @returns {boolean}
+	 */
+	const isTabLocked = (tab) => tab.type === 'book' || !!tab.locked;
+	
+	/**
+	 * 页签的显示名：书籍用书名，自由编辑用自定义名或默认编号；
+	 * 只读时统一加 «»（书籍与锁定的自由编辑同走此逻辑）。
+	 * @param {{id: string, type: string, name: string|null, locked?: boolean}} tab - 页签对象
 	 * @param {{id: string, type: string}[]} [tabList] - 页签列表，默认取当前 tabs
 	 * @returns {string} 展示用标题
 	 */
 	const displayTitle = (tab, tabList = tabs) => {
-		if (tab.type === 'book') return `«${books[tab.id].title}»`;
-		return tab.name || autoName(tab.id, tabList);
+		const name = tab.type === 'book'
+			? books[tab.id].title
+			: (tab.name || autoName(tab.id, tabList));
+		return isTabLocked(tab) ? `«${name}»` : name;
 	};
 	
 	/**
@@ -4436,11 +4519,25 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		return 'free-' + n;
 	};
 	
+	/**
+	 * 把页签对象转成可序列化的记录。
+	 * 用于 normalizeTabs 归一化与 persistTabs 写回两处，保证字段一致。
+	 * @param {{id: string, type: string, name: string|null, locked?: boolean}} t
+	 * @returns {{id: string, type: string, name: string|null, locked: boolean}}
+	 */
+	const tabToRecord = (t) => ({
+		id: t.id,
+		type: t.type,
+		name: t.name || null,
+		locked: !!t.locked,
+	});
+	
 	/* ============================================================
 	   八、初始化
 	   读存储 → 归一化成新结构 → 确保至少一个自由页签 →
 	   迁移旧数据 → 加载文本 → 定激活页签。
 	   ============================================================ */
+	
 	/**
 	 * 把旧版字符串数组或新版对象数组统一成页签对象数组。
 	 * @param {*} parsed - 从存储解析出的数据
@@ -4462,7 +4559,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		return parsed
 			.filter(t => t && t.id && (t.type === 'book' || t.type === 'free'))
 			.filter(t => t.type !== 'book' || isBookId(t.id))
-			.map(t => ({ id: t.id, type: t.type, name: t.name || null }));
+			.map(tabToRecord);
 	};
 	
 	/**
@@ -4528,13 +4625,14 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	   页签结构、激活页签、当前自由页签正文分别写回。
 	   书籍页签的正文不写回，始终以内嵌内容为准。
 	   ============================================================ */
+	
 	/**
 	 * 把页签结构与激活页签写回存储。
 	 * @returns {void}
 	 */
 	const persistTabs = () => {
 		store.set(STORAGE_TABS, JSON.stringify(
-			tabs.map(t => ({ id: t.id, type: t.type, name: t.name }))
+			tabs.map(tabToRecord)
 		));
 		if (activeId) store.set(STORAGE_ACTIVE, activeId);
 		else store.remove(STORAGE_ACTIVE);
@@ -4568,16 +4666,23 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	   十、只读与占位符
 	   书籍页签只读；自由编辑页签可写。
 	   ============================================================ */
+	
 	/**
-	 * 根据当前是否为自由页签设置输入框与撤销/重做按钮的状态。
-	 * 书籍页签或无页签时，输入框只读，撤销/重做一并禁用。
+	 * 根据当前页签类型与锁定状态设置输入框、撤销/重做、锁按钮的状态。
+	 * 书籍页签或无页签：只读；自由编辑页签：locked 为真时只读。
+	 * 书籍页签隐藏锁按钮。
 	 * @returns {void}
 	 */
 	const applyReadOnly = () => {
-		const ro = !activeFreeTab();
+		const tab = activeId ? findTab(activeId) : null;
+		const isBook = !tab || tab.type === 'book';
+		const isLocked = !!tab && tab.type === 'free' && !!tab.locked;
+		const ro = isBook || isLocked;
 		input.readOnly = ro;
 		undoBtn.disabled = ro;
 		redoBtn.disabled = ro;
+		lockBtn.hidden = isBook;
+		lockBtn.classList.toggle('locked', input.readOnly);
 	};
 	
 	/**
@@ -4743,6 +4848,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		persistTabs();
 		renderTabs();
 		render();
+		lockBtn.classList.remove('suppress-hover');
 	};
 	
 	/**
@@ -4937,7 +5043,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 			existingBook.id = id;
 			existingBook.name = null;
 		} else {
-			tabs.push({ id, type: 'book', name: null });
+			tabs.push({ id, type: 'book', name: null, locked: false });
 		}
 		
 		texts[id] = books[id].content;
@@ -4959,7 +5065,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		const id = nextFreeId();
 		texts[id] = '';
 		store.set(STORAGE_FREE_PREFIX + id, '');
-		tabs.push({ id, type: 'free', name: null });
+		tabs.push({ id, type: 'free', name: null, locked: false });
 		switchTo(id);
 		closePicker();
 		input.focus();
@@ -4988,7 +5094,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 		
 		saveCurrentText();
 		const content = store.get(STORAGE_FREE_PREFIX + namedId) || '';
-		tabs.push({ id: namedId, type: 'free', name: named.name });
+		tabs.push({ id: namedId, type: 'free', name: named.name, locked: false });
 		texts[namedId] = content;
 		switchTo(namedId);
 		closePicker();
@@ -5790,6 +5896,23 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	
 	undoBtn.addEventListener('click', doUndo);
 	redoBtn.addEventListener('click', doRedo);
+	
+	/* 锁定按钮：切换当前自由编辑页签的 locked 状态。
+	   点击后加 .suppress-hover，让按钮显示切换后的实际状态；
+	   鼠标离开才移除，重新进入才恢复悬停反转。 */
+	lockBtn.addEventListener('click', () => {
+		const tab = activeFreeTab();
+		if (!tab) return;
+		tab.locked = !tab.locked;
+		lockBtn.classList.add('suppress-hover');
+		applyReadOnly();
+		renderTabs();
+		persistTabs();
+	});
+	
+	lockBtn.addEventListener('pointerleave', () => {
+		lockBtn.classList.remove('suppress-hover');
+	});
 	
 	/* ============================================================
 	   二十六、输入与卸载
