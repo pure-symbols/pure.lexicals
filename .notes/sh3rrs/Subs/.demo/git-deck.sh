@@ -1634,6 +1634,24 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			: ) && 
 		
 		
+		: When a push having a too-big-size it may be refused by the remote, at that time you can try using this.
+		: But if one commit having a too-big-size, this util may not helps you, you may need to split this commit in a rebase.
+		: :: steping_push main cb
+		: :: steping_push main origin
+		alias steping-push=steping_push && steping_push () 
+		(
+			local branch_name="${1}" && shift && 
+			local remote_name="${1}" && shift && 
+			
+			git fetch "${remote_name}" "${branch_name}" && 
+			git log --oneline --reverse "${remote_name}/${branch_name}".."${branch_name}" | while read -r -- hash msg
+			do 
+				echo : pushing "'$hash'" to "${remote_name}" :: "$msg" && 
+				{ git push "${remote_name}" "$hash":"refs/heads/${branch_name}" || break ; } && 
+				:; 
+			done && 
+			: ) && 
+		
 		alias c=cl cl=simple_cleaning && simple_cleaning () 
 		(
 			PRUNE_EXPIRE_TIME="${1:-${PRUNE_EXPIRE_TIME:-now}}" && 
@@ -1734,6 +1752,9 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 						mv "$_tmp" "$_aim_name - b3_$_hash"."$_txz_ext" && 
 						:;
 					break ; done && 
+					#: b3sum
+					#: - from: gh:BLAKE3-team/BLAKE3.git
+					#: - dl: din 'b3sum.blake3.rs-srcs/cli' git-deck cp a --mirror -- https://github.com/BLAKE3-team/BLAKE3.git
 					b3sum -- "$_source_name"-*."$_txz_ext" && 
 					: ) && 
 				: '"$*" && 
@@ -2064,5 +2085,5 @@ git_decks "$@" && :
 
 # git symbolic-ref HEAD #: 查 HEAD 指向、用 cat ./HEAD 也能看到相应信息
 # git symbolic-ref HEAD refs/heads/some-other-branch #: 变 HEAD 指向
-# git config --global -- alias.decks '!/usr/bin/env bash ~/.local/git-deck.sh'
+# git config --global -- alias.decks "!/usr/bin/env bash ~/.local/git-deck.sh"
 
