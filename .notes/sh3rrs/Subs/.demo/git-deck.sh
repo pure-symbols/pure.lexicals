@@ -1634,10 +1634,23 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			: ) && 
 		
 		
-		: When a push having a too-big-size it may be refused by the remote, at that time you can try using this.
-		: But if one commit having a too-big-size, this util may not helps you, you may need to split this commit in a rebase.
-		: :: steping_push main cb
-		: :: steping_push main origin
+		#: When a push having a too-big-size it may be refused by the remote, at that time you can try using this.
+		#: But if one commit having a too-big-size, this util may not helps you, you may need to split this commit in a rebase.
+		#: 
+		#: Such as you have many 卷 in 杜光庭廣成集 folder, you might first: 
+		#: 
+		#: 
+		#: :: 	find -- 杜光庭廣成集 -maxdepth 1 -type d | tac | while read -r -- p ;
+		#: :: 	do 
+		#: :: 		echo '$' "git add '$p' && git commit -m 'add files: $p'" && 
+		#: :: 		git add "$p" && git -c gc.auto=0 commit -m "add files: '$p'" && 
+		#: :: 		:;
+		#: :: 	done
+		#: 
+		#: Then you can steping push them by: 
+		#: 
+		#: :: 	steping_push main cb
+		#: :: 	steping_push main origin
 		alias steping-push=steping_push && steping_push () 
 		(
 			local branch_name="${1}" && shift && 
