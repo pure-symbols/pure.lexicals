@@ -952,7 +952,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				done && 
 			
 			echo :: bare_play: updator: executing inputed: '`'"$*"'`' :: && 
-			while ! ( SKIP_BARE_UPWEAR=y _cmnd_tools _run_identity "$@" && : ) ;
+			while ! ( SKIP_BARE_UPWEAR=y _cmnd_tools _run_identity "$@" || { $(subs kwargs choose_bool SKIP_BARE_TRYLOOP no ':' 'false') ; } && : ) ;
 			do 1>&2 echo tried: "$((++try_update))" for '`'"$*"'`' && :; done && 
 			1>&2 echo bare_play: updator: updated in "'$(_cmnd_tools _curr_ellipath)'" by executing '`'"$*"'`' && 
 			
@@ -1495,11 +1495,12 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			fi && 
 			eval "$(_cmnd_tools _retry_asking init_codes)" && : 此尝适询 && 
 			echo working: pull from remote "'${_git_remote}'" for "'$(_cmnd_tools _curr_dir .)'" && 
+			
 			while 
 			! { 
 			if ! "${IS_BARE}" && : 其令选行 ;
 				then git fetch "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' '^'"${_symbref_head}" ;
-				else $(
+				else SKIP_BARE_TRYLOOP=y $(
 					subs kwargs choose_bool SKIP_BARE_UPWEAR no '_cmnd_tools _run_identity' 'bare_play updator' && 
 					: ) git fetch "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' ;
 			fi || 
