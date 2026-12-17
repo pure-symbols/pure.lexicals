@@ -2027,10 +2027,14 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			: ) && 
 		
 		
-		#. gd flow syncs init /mnt/repos/.syncing/pure-symbols https://github.com/pure-symbols/mabynogion.spells.git gh:https://github.com/pure-symbols/mabynogion.spells.git cb:https://codeberg.org/pure-symbols/mabynogion.spells.git dr:https://git.disroot.org/pure.symbols/mabynogion.spells.git
-		#. gd flow syncs daily /mnt/repos/.syncing/pure-symbols
-		#. ASKING_MAXTRY=8 eval "$(gd flow syncs init ./.sy/pure-symbols https://github.com/pure-symbols/mabynogion.spells.git gh:https://github.com/pure-symbols/mabynogion.spells.git cb:https://codeberg.org/pure-symbols/mabynogion.spells.git dr:https://git.disroot.org/pure.symbols/mabynogion.spells.git)"
-		#. ASKING_MAXTRY=8 eval "$(gd flow syncs daily ./.sy/pure-symbols)"
+		#. gd flow syncs init ./.syncing/pure.symbols/mabin.ls-src https://github.com/pure-symbols/mabynogion.spells.git gh:https://github.com/pure-symbols/mabynogion.spells.git cb:https://codeberg.org/pure-symbols/mabynogion.spells.git dr:https://git.disroot.org/pure.symbols/mabynogion.spells.git
+		#. gd flow syncs init ./.syncing/pure.symbols/pure.fun-src https://github.com/pure-symbols/pure.lexicals.git gh:https://github.com/pure-symbols/pure.lexicals.git cb:https://codeberg.org/pure-symbols/pure.lexicals.git dr:https://git.disroot.org/pure.symbols/pure.lexicals.git
+		#. gd flow syncs init ./.syncing/amberyhm/lang.note-src https://github.com/yhm-amber/lang-note.git gh:https://github.com/yhm-amber/lang-note.git cb:https://codeberg.org/yhm-amber/lang-note.git dr:https://git.disroot.org/yhm-amber/lang-note.git
+		#. gd flow syncs daily ./.syncing/pure.symbols/mabin.ls-src
+		#. gd flow syncs daily ./.syncing/pure.symbols mabin.ls-src
+		#. gd flow syncs daily ./.syncing/pure.symbols *
+		#. ASKING_MAXTRY=8 eval "$(gd flow syncs init ./mabin.ls-src https://github.com/pure-symbols/mabynogion.spells.git gh:https://github.com/pure-symbols/mabynogion.spells.git cb:https://codeberg.org/pure-symbols/mabynogion.spells.git dr:https://git.disroot.org/pure.symbols/mabynogion.spells.git)"
+		#. ASKING_MAXTRY=8 eval "$(gd flow syncs daily . *)"
 		alias s=syncs syncs=sync_codes && sync_codes () 
 		(
 			eval "$(_frame head_codes)" && 
@@ -2049,7 +2053,10 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				: ) && 
 			codes_daily () 
 			(
-				echo din "${WORKING_DIR}" $'\t' 'git-deck sp all-sync .' && 
+				: echo din "${WORKING_DIR}" $'\t' 'git-deck sp all-sync' "${*:-.}" && 
+				for d in "${@:-.}" ;
+				do echo din "${WORKING_DIR}" $'\t' 'git-deck sp all-sync' "'$d'" '&&' && :; done && 
+				echo : && 
 				: ) && 
 			
 			eval "$(_frame tail_codes)" && 
