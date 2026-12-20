@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" 
+	data-dark-strategy="x-cielab-lightness-inversion" 
+	data-dark-algorithm="builtin" 
+>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,18 +39,225 @@ SPDX-FileCopyrightText: 2026  微玄
 <title>簡冊閱讀</title>
 <style>
 	
-	/* ============ 主题变量：字号、列距、字距、纸色、墨色、分隔线 ============ */
+	@function --n2perc(--x <number>) returns <percentage> {
+		result: calc(var(--x) * 100%);
+	}
+	@function --dim-mix(--n <number>, --mix-base <color>) returns <color> {
+		--p: --n2perc(var(--n));
+		result: color-mix(
+			in srgb,
+			var(--mix-base) var(--p),
+			transparent
+		);
+	}
+	@function --ok2dark(--c <color>) returns <color> {
+		--h-ratio-zong: 0.82;
+		--h-ratio-cui: 1.82;
+		--h-ratio-lv: 1.66;
+		--h-ratio-yu: 2;
+		--h-ratio-lan: 3;
+		--h-ratio-zi: 4;
+		--h-ratio-zi: 0;
+		--h-ratio-nord: 3.24;
+		--h-ratio: 0;
+		/* 0,4,8,12 紫 1,5,9,13 黃 2,6,10,14 碧 3,7,11,15 蒼 */
+		result: oklch(
+			from var(--c)
+			
+			/**calc(1.31 - l)**/
+			/**clamp(0.15, calc(0.9 - l * 0.6), 0.85)**/
+			clamp(.05, calc(1.31 - l), .95)
+			/**l**/
+			
+			/**calc(c * 1.32)**/
+			min(calc(c * 1.15), 0.32)
+			/**c**/
+			
+			calc(h * var(--h-ratio))
+			/**h**/
+		);
+	}
+	@function --oklch-lighdark(--c <color>) returns <color> {
+		result: light-dark(var(--c), --ok2dark(var(--c)));
+	}
+	
+	
+	/* ============ 主题变量：排版与透明度参数（字号、列距、字距、锚点比例、遮罩/阴影基准） ============ */
 	:root {
-		--font-size: 20px;
 		--line-gap: 1.9;
+		--line-alpha: .12;
 		--letter-gap: .06em;
-		--paper: #f4efe4;
-		--panel: #efe8da;
-		--ink: #26221d;
-		--line: rgba(0,0,0,.12);
+		--font-size: 20px;
 		--input-font-size: 15px;
 		--point-anchor-ratio: .25;
-	}
+		--overlay-alpha: .32;
+		--panel-shadow-alpha: .2;
+		
+	} @supports (
+		(color-scheme: light dark)          /* Chrome 81 */
+		and (color: light-dark(#000, #fff)) /* Chrome 123+ */
+		and (color: oklch(from #000 l c h)) /* Chrome 122+ */
+		and (color: rgb(from #000 r g b))   /* Chrome 119+ */
+		and (color: color-mix(in srgb, red 50%, blue 50%)) /* Chrome 111+ */
+		and (color: --foo()) /* means: at-rule(@function); Chrome 139+ */
+	) { :root[data-dark-algorithm="builtin"]:not(
+		[data-dark-strategy="cielab-lightness-inversion"],
+		[data-dark-source="android-webview"]) {
+		
+		color-scheme: light dark;
+	} }
+	
+	/* ============ 主题变量：色源与派生色（浅色源值 + light-dark 深色計算） ============ */
+	:root {
+		/* ---- 色源值 ---- */
+		--paper-source: #f4efe4;       /* 页面与预览主底、弹框面板底、气泡底与尖尖 */
+		--panel-source: #efe8da;       /* 顶栏、工具栏、输入区等面板底 */
+		--ink-source: #26221d;         /* 主文字色、指示器描线色 */
+		--input-bg-source: #fffdf8;    /* 输入框与各类列表项、弹框输入框的浅底 */
+		--hover-bg-source: #f7f1e5;    /* 列表项悬停底色 */
+		--opened-bg-source: #f2ead8;   /* 列表项已打开/激活底色 */
+		--accent-source: #6b5d43;      /* 「已暫存」提示文字、滑块强调色 */
+		--danger-source: #8a2a1e;      /* 危险按钮文字 */
+		
+		/* ---- 派生变量：浅色回退 + 深色由源值算 ---- */
+		/* 回退用 */ --paper: var(--paper-source);
+		/* 回退用 */ --panel: var(--panel-source);
+		/* 回退用 */ --ink: var(--ink-source);
+		/* 回退用 */ --input-bg: var(--input-bg-source);
+		/* 回退用 */ --hover-bg: var(--hover-bg-source);
+		/* 回退用 */ --opened-bg: var(--opened-bg-source);
+		/* 回退用 */ --accent: var(--accent-source);
+		/* 回退用 */ --danger: var(--danger-source);
+		
+	} @supports (
+		(color-scheme: light dark)          /* Chrome 81 */
+		and (color: light-dark(#000, #fff)) /* Chrome 123+ */
+		and (color: oklch(from #000 l c h)) /* Chrome 122+ */
+		and (color: rgb(from #000 r g b))   /* Chrome 119+ */
+		and (color: color-mix(in srgb, red 50%, blue 50%)) /* Chrome 111+ */
+		and (color: --foo()) /* means: at-rule(@function); Chrome 139+ */
+	) { :root[data-dark-algorithm="builtin"]:not(
+		[data-dark-strategy="cielab-lightness-inversion"],
+		[data-dark-source="android-webview"]) {
+		
+		/* ---- 派生变量：浅色回退 + 深色由源值算 ---- */
+		/**--paper: light-dark(var(--paper-source), --ok2dark(var(--paper-source)));**/
+		/**--panel: light-dark(var(--panel-source), --ok2dark(var(--panel-source)));**/
+		/**--ink: light-dark(var(--ink-source), --ok2dark(var(--ink-source)));**/
+		/**--input-bg: light-dark(var(--input-bg-source), --ok2dark(var(--input-bg-source)));**/
+		/**--hover-bg: light-dark(var(--hover-bg-source), --ok2dark(var(--hover-bg-source)));**/
+		/**--opened-bg: light-dark(var(--opened-bg-source), --ok2dark(var(--opened-bg-source)));**/
+		/**--accent: light-dark(var(--accent-source), --ok2dark(var(--accent-source)));**/
+		/**--danger: light-dark(var(--danger-source), --ok2dark(var(--danger-source)));**/
+		--paper: --oklch-lighdark(var(--paper-source));
+		--panel: --oklch-lighdark(var(--panel-source));
+		--ink: --oklch-lighdark(var(--ink-source));
+		--input-bg: --oklch-lighdark(var(--input-bg-source));
+		--hover-bg: --oklch-lighdark(var(--hover-bg-source));
+		--opened-bg: --oklch-lighdark(var(--opened-bg-source));
+		--accent: --oklch-lighdark(var(--accent-source));
+		--danger: --oklch-lighdark(var(--danger-source));
+	} }
+	
+	/* ============ 主题变量：半透明暗幕基准与分级（黑/白半透明，按 α 分档） ============ */
+	:root {
+		/* ---- 黑半透明：按 α 分档，暗作用途在深色下翻白 ---- */
+		/* 回退用 */ --dim-05: rgba(0, 0, 0, .05);
+		/* 回退用 */ --dim-06: rgba(0, 0, 0, .06);
+		/* 回退用 */ --dim-08: rgba(0, 0, 0, .08);
+		/* 回退用 */ --dim-15: rgba(0, 0, 0, .15);
+		/* 回退用 */ --dim-16: rgba(0, 0, 0, .16);
+		/* 回退用 */ --dim-25: rgba(0, 0, 0, .25);
+		/* 回退用 */ --dim-28: rgba(0, 0, 0, .28);
+		/* 回退用 */ --dim-30: rgba(0, 0, 0, .30);
+		/* 回退用 */ --dim-35: rgba(0, 0, 0, .35);
+		
+		/* ---- 綫 ---- */
+		/* 回退用 */ --line: rgba(0, 0, 0, var(--line-alpha));
+		
+		/* ---- 危险色：边框与底色成对 ---- */
+		/* 回退用 */ --danger-border: rgba(150, 40, 30, .45);
+		/* 回退用 */ --danger-bg: rgba(150, 40, 30, .08);
+		
+	} @supports (
+		(color-scheme: light dark)          /* Chrome 81 */
+		and (color: light-dark(#000, #fff)) /* Chrome 123+ */
+		and (color: oklch(from #000 l c h)) /* Chrome 122+ */
+		and (color: rgb(from #000 r g b))   /* Chrome 119+ */
+		and (color: color-mix(in srgb, red 50%, blue 50%)) /* Chrome 111+ */
+		and (color: --foo()) /* means: at-rule(@function); Chrome 139+ */
+	) { :root[data-dark-algorithm="builtin"]:not(
+		[data-dark-strategy="cielab-lightness-inversion"],
+		[data-dark-source="android-webview"]) {
+		
+		/* ---- 半透明暗幕基准 ---- */
+		/**--dim-base: #000;**/
+		/**--dim-inverse: #fff;**/
+		--dim-base: var(--ink-source);
+		--dim-inverse: --ok2dark(var(--dim-base));
+		--dim-mixbase: light-dark(var(--dim-base), var(--dim-inverse));
+		/*--dim-mixbase: --oklch-lighdark(var(--ink-source));**/
+		
+		/* ---- 黑半透明：按 α 分档，暗作用途在深色下翻白 ---- */
+		/**--dim-05: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .05));**/
+		/**--dim-06: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .06));**/
+		/**--dim-08: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .08));**/
+		/**--dim-15: light-dark(rgb(0 0 0 / .15), rgb(255 255 255 / .15));**/
+		/**--dim-16: light-dark(rgb(0 0 0 / .16), rgb(255 255 255 / .16));**/
+		/**--dim-25: light-dark(rgb(0 0 0 / .25), rgb(255 255 255 / .25));**/
+		/**--dim-28: light-dark(rgb(0 0 0 / .28), rgb(255 255 255 / .28));**/
+		/**--dim-05: light-dark(rgb(from var(--dim-base) r g b / .05), rgb(from var(--dim-inverse) r g b / .05));**/
+		/**--dim-06: light-dark(rgb(from var(--dim-base) r g b / .06), rgb(from var(--dim-inverse) r g b / .06));**/
+		/**--dim-08: light-dark(rgb(from var(--dim-base) r g b / .08), rgb(from var(--dim-inverse) r g b / .08));**/
+		/**--dim-15: light-dark(rgb(from var(--dim-base) r g b / .15), rgb(from var(--dim-inverse) r g b / .15));**/
+		/**--dim-16: light-dark(rgb(from var(--dim-base) r g b / .16), rgb(from var(--dim-inverse) r g b / .16));**/
+		/**--dim-25: light-dark(rgb(from var(--dim-base) r g b / .25), rgb(from var(--dim-inverse) r g b / .25));**/
+		/**--dim-28: light-dark(rgb(from var(--dim-base) r g b / .28), rgb(from var(--dim-inverse) r g b / .28));**/
+		/**--dim-30: light-dark(rgb(from var(--dim-base) r g b / .30), rgb(from var(--dim-inverse) r g b / .30));**/
+		/**--dim-35: light-dark(rgb(from var(--dim-base) r g b / .35), rgb(from var(--dim-inverse) r g b / .35));**/
+		--dim-05: --dim-mix(.05, var(--dim-mixbase));
+		--dim-06: --dim-mix(.06, var(--dim-mixbase));
+		--dim-08: --dim-mix(.08, var(--dim-mixbase));
+		--dim-15: --dim-mix(.15, var(--dim-mixbase));
+		--dim-16: --dim-mix(.16, var(--dim-mixbase));
+		--dim-25: --dim-mix(.25, var(--dim-mixbase));
+		--dim-28: --dim-mix(.28, var(--dim-mixbase));
+		--dim-30: --dim-mix(.30, var(--dim-mixbase));
+		--dim-35: --dim-mix(.35, var(--dim-mixbase));
+		
+		/* ---- 綫 ---- */
+		/**--line: light-dark(rgb(from var(--dim-base) r g b / var(--line-alpha)), rgb(from var(--dim-inverse) r g b / var(--line-alpha)));**/
+		--line: --dim-mix(var(--line-alpha), var(--dim-mixbase));
+		
+		/* ---- 危险色：边框与底色成对 ---- */
+		--danger-border: light-dark(rgb(150 40 30 / .45), rgb(220 90 70 / .55));
+		--danger-bg: light-dark(rgb(150 40 30 / .08), rgb(220 90 70 / .12));
+	} }
+	
+	/* ============ 主题变量：不翻白陰影深淺透明度 ============ */
+	:root {
+		/* ---- 三個陰影：保持黑色，仅调透明度；深色下可在 light-dark 中加重 ---- */
+		/* 回退用 */ --drawer-shadow-alpha: .1;
+		/* 回退用 */ --dropdown-shadow-alpha: .12;
+		/* 回退用 */ --bubble-shadow-alpha: .05;
+		
+	} @supports (
+		(color-scheme: light dark)          /* Chrome 81 */
+		and (color: light-dark(#000, #fff)) /* Chrome 123+ */
+		and (color: oklch(from #000 l c h)) /* Chrome 122+ */
+		and (color: rgb(from #000 r g b))   /* Chrome 119+ */
+		and (color: color-mix(in srgb, red 50%, blue 50%)) /* Chrome 111+ */
+		and (color: --foo()) /* means: at-rule(@function); Chrome 139+ */
+	) { :root[data-dark-algorithm="builtin"]:not(
+		[data-dark-strategy="cielab-lightness-inversion"],
+		[data-dark-source="android-webview"]) {
+		
+		/* ---- 三個陰影：保持黑色，仅调透明度；深色下可在 light-dark 中加重 ---- */
+		--drawer-shadow-alpha:   light-dark(.1,  .4);
+		--dropdown-shadow-alpha: light-dark(.12, .45);
+		--bubble-shadow-alpha:   light-dark(.05, .2);
+	} }
+	
 	
 	* { box-sizing: border-box; }
 	
@@ -98,7 +308,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	
 	.tab-bar::-webkit-scrollbar { height: 5px; }
 	.tab-bar::-webkit-scrollbar-thumb {
-		background: rgba(0,0,0,.15);
+		background: var(--dim-15);
 		border-radius: 3px;
 	}
 	
@@ -125,7 +335,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		transition: background .15s;
 	}
 	
-	.top-btn:hover { background: rgba(0,0,0,.05); }
+	.top-btn:hover { background: var(--dim-05); }
 	
 	.tab {
 		flex: 0 0 auto;
@@ -145,11 +355,11 @@ SPDX-FileCopyrightText: 2026  微玄
 		transition: background .15s, border-color .15s;
 	}
 	
-	.tab:hover { background: rgba(0,0,0,.05); }
+	.tab:hover { background: var(--dim-05); }
 	
 	.tab.active {
-		background: #fffdf8;
-		border-color: rgba(0,0,0,.28);
+		background: var(--input-bg);
+		border-color: var(--dim-28);
 		font-weight: 600;
 	}
 	
@@ -162,7 +372,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	}
 	
 	.tab-label:focus {
-		background: rgba(0,0,0,.06);
+		background: var(--dim-06);
 		cursor: text;
 	}
 	
@@ -180,7 +390,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		width: 26px;
 		height: 26px;
 		border-radius: 50%;
-		border: 1px dashed rgba(0,0,0,.25);
+		border: 1px dashed var(--dim-25);
 		background: transparent;
 		font-size: 16px;
 		line-height: 1;
@@ -192,7 +402,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		transition: background .15s;
 	}
 	
-	.tab-add:hover { background: rgba(0,0,0,.06); }
+	.tab-add:hover { background: var(--dim-06); }
 	
 	/* ============ 上方：竖排预览 ============ */
 	.preview {
@@ -232,7 +442,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	.preview::-webkit-scrollbar { height: 9px; }
 	.preview::-webkit-scrollbar-track { background: transparent; }
 	.preview::-webkit-scrollbar-thumb {
-		background: rgba(0,0,0,.16);
+		background: var(--dim-16);
 		border-radius: 5px;
 	}
 	
@@ -275,7 +485,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		/* 用 justify-self: end 的话其中默认附带的 stretch 会
 		   让 grid item 宽度按内容宽度（fit-content）计算 */
 		text-align: end;
-		color: #6b5d43;
+		color: var(--accent);
 		transition: opacity .3s;
 		white-space: nowrap;
 		overflow: hidden;
@@ -299,7 +509,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		transition: background .15s;
 	}
 	
-	.drawer-toggle:hover { background: rgba(0,0,0,.05); }
+	.drawer-toggle:hover { background: var(--dim-05); }
 	
 	/* 抽屉：绝对定位到工具栏下方，向下展开覆盖输入框 */
 	.drawer {
@@ -309,7 +519,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		right: 0;
 		background: var(--panel);
 		border-bottom: 1px solid var(--line);
-		box-shadow: 0 8px 16px rgba(0,0,0,.1);
+		box-shadow: 0 8px 16px var(--drawer-shadow-alpha);
 		max-height: 0;
 		overflow: hidden;
 		transition: max-height .22s ease;
@@ -336,7 +546,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	
 	.controls input[type=range] {
 		flex: 1;
-		accent-color: #6b5d43;
+		accent-color: var(--accent);
 	}
 	
 	.controls output {
@@ -390,7 +600,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		transition: background .15s;
 		white-space: nowrap;
 	}
-	.input-head button:hover { background: rgba(0,0,0,.06); }
+	.input-head button:hover { background: var(--dim-06); }
 	
 	/* 撤销 / 重做：圆形小按钮，只显示符号 */
 	.input-head .icon-btn {
@@ -488,7 +698,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	.measure-frame {
 		position: absolute;
 		
-		// inset: 0;
+		/* explo-from - inset: 0; */
 		top: 0;
 		left: 0;
 		right: 0;
@@ -565,7 +775,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		background: var(--paper);
 		border: 1px solid var(--line);
 		border-radius: 6px;
-		box-shadow: 2px 2px 6px rgba(0,0,0,.05);
+		box-shadow: 2px 2px 6px var(--bubble-shadow-alpha);
 		
 		max-height: var(--bubble-max-height, 85vh);
 		max-width: calc(var(--font-size) * var(--line-gap) * 4);
@@ -627,14 +837,14 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .7rem .8rem;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: #fffdf8;
+		background: var(--input-bg);
 		color: inherit;
 		font-family: inherit;
 		font-size: var(--input-font-size);
 		line-height: 1.7;
 		outline: none;
 	}
-	#input:focus { border-color: rgba(0,0,0,.35); }
+	#input:focus { border-color: var(--dim-35); }
 	
 	/* ============ 遮罩基类 ============
 	   所有弹框遮罩共用：铺满视口、居中内容、深色半透明背景。
@@ -644,7 +854,7 @@ SPDX-FileCopyrightText: 2026  微玄
 	.overlay {
 		position: fixed;
 		inset: 0;
-		background: rgba(0, 0, 0, var(--overlay-alpha, .32));
+		background: rgba(0, 0, 0, var(--overlay-alpha));
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -663,7 +873,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		border-radius: 12px;
 		/* 目前 .dialog-box、.confirm-dialog、.close-dialog 未自行指定 --panel-shadow-alpha，
 		   使用默认值 .2；如需自定义可自行指定 --panel-shadow-alpha。 */
-		box-shadow: 0 12px 36px rgba(0, 0, 0, var(--panel-shadow-alpha, .2));
+		box-shadow: 0 12px 36px rgba(0, 0, 0, var(--panel-shadow-alpha));
 		display: flex;
 		flex-direction: column;
 		position: relative;
@@ -692,7 +902,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: 0;
 	}
 	
-	.corner-x:hover { opacity: 1; background: rgba(0,0,0,.06); }
+	.corner-x:hover { opacity: 1; background: var(--dim-06); }
 	
 	/* 弹框文本输入框 */
 	.text-input {
@@ -700,14 +910,14 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .5rem .7rem;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: #fffdf8;
+		background: var(--input-bg);
 		color: inherit;
 		font: inherit;
 		font-size: 14px;
 		outline: none;
 	}
 	
-	.text-input:focus { border-color: rgba(0,0,0,.35); }
+	.text-input:focus { border-color: var(--dim-35); }
 	
 	/* 圆形小删除按钮（视觉部分）；定位由具体场景补充 */
 	.del-btn {
@@ -728,7 +938,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: 0;
 	}
 	
-	.del-btn:hover { opacity: 1; background: rgba(0,0,0,.08); }
+	.del-btn:hover { opacity: 1; background: var(--dim-08); }
 	
 	/* 弹框正文段落 */
 	.dialog-text {
@@ -751,7 +961,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		color: inherit;
 	}
 	
-	.pill-btn:hover { background: rgba(0,0,0,.06); }
+	.pill-btn:hover { background: var(--dim-06); }
 	
 	/* 单行省略 */
 	.ellipsis {
@@ -816,18 +1026,18 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .5rem .6rem;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: #fffdf8;
+		background: var(--input-bg);
 		color: inherit;
 		cursor: pointer;
 		text-align: left;
 		transition: background .15s;
 	}
 	
-	.picker-list button:hover { background: #f7f1e5; }
+	.picker-list button:hover { background: var(--hover-bg); }
 	
 	.picker-list button.opened {
-		border-color: rgba(0,0,0,.3);
-		background: #f2ead8;
+		border-color: var(--dim-30);
+		background: var(--opened-bg);
 	}
 	
 	.picker-list button[hidden] { display: none; }
@@ -871,18 +1081,18 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .5rem 1.9em .5rem .6rem;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: #fffdf8;
+		background: var(--input-bg);
 		color: inherit;
 		cursor: pointer;
 		text-align: left;
 		transition: background .15s;
 	}
 	
-	.picker-named .named-btn:hover { background: #f7f1e5; }
+	.picker-named .named-btn:hover { background: var(--hover-bg); }
 	
 	.picker-named .named-btn.opened {
-		border-color: rgba(0,0,0,.3);
-		background: #f2ead8;
+		border-color: var(--dim-30);
+		background: var(--opened-bg);
 	}
 	
 	.picker-named .named-del {
@@ -917,12 +1127,12 @@ SPDX-FileCopyrightText: 2026  微玄
 	}
 	
 	.confirm-actions button.danger {
-		border-color: rgba(150,40,30,.45);
-		color: #8a2a1e;
+		border-color: var(--danger-border);
+		color: var(--danger);
 	}
 	
 	.confirm-actions button.danger:hover {
-		background: rgba(150,40,30,.08);
+		background: var(--danger-bg);
 	}
 	
 	/* ============ 字体弹框 / 关于弹框 / 源碼快照弹框 ============ */
@@ -944,7 +1154,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		font: inherit;
 		font-size: 13px;
 		padding: .55rem .8rem;
-		border: 1px dashed rgba(0,0,0,.28);
+		border: 1px dashed var(--dim-28);
 		border-radius: 8px;
 		background: transparent;
 		color: inherit;
@@ -952,7 +1162,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		transition: background .15s;
 	}
 	
-	.font-load-btn:hover { background: rgba(0,0,0,.05); }
+	.font-load-btn:hover { background: var(--dim-05); }
 	
 	.font-select-wrap {
 		position: relative;
@@ -968,7 +1178,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .5rem .7rem;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: #fffdf8;
+		background: var(--input-bg);
 		color: inherit;
 		cursor: pointer;
 	}
@@ -980,10 +1190,10 @@ SPDX-FileCopyrightText: 2026  微玄
 		top: calc(100% + 4px);
 		left: 0;
 		right: 0;
-		background: #fffdf8;
+		background: var(--input-bg);
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		box-shadow: 0 8px 24px rgba(0,0,0,.12);
+		box-shadow: 0 8px 24px var(--dropdown-shadow-alpha);
 		max-height: 220px;
 		overflow-y: auto;
 		z-index: 10;
@@ -998,14 +1208,14 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .45rem .7rem;
 		font-size: 13px;
 		cursor: pointer;
-		border-bottom: 1px solid rgba(0,0,0,.05);
+		border-bottom: 1px solid var(--dim-05);
 	}
 	
 	.font-option:last-child { border-bottom: none; }
 	
-	.font-option:hover { background: #f7f1e5; }
+	.font-option:hover { background: var(--hover-bg); }
 	
-	.font-option.active { background: #f2ead8; }
+	.font-option.active { background: var(--opened-bg); }
 	
 	.font-option .name { flex: 1; }
 	
@@ -1048,7 +1258,7 @@ SPDX-FileCopyrightText: 2026  微玄
 		padding: .6rem .7rem;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: #fffdf8;
+		background: var(--input-bg);
 		color: inherit;
 		font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 		font-size: 12px;
@@ -3766,7 +3976,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 	   〇、应用配置
 	   全局常量集中于此，便于统一修改。
 	   ============================================================ */
-	const APP_VERSION = '0.2.3';
+	const APP_VERSION = '0.3.1';
 	
 	/* 存储写入防抖间隔（毫秒）。输入与页签变更都按此延迟落盘。 */
 	const SAVE_DEBOUNCE_MS = 400;
