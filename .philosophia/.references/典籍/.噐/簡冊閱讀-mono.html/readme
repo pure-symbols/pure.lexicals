@@ -3,8 +3,12 @@
 Open the .html file by your browser.
 
 If you're using Android, both of them are suggested: 
-- de.monocles.browser: https://f-droid.org/packages/de.monocles.browser/
-- com.stoutner.privacybrowser.standard: https://f-droid.org/packages/com.stoutner.privacybrowser.standard/
-- com.foxdebug.acode: https://f-droid.org/packages/com.foxdebug.acode/
+- Monocles Browser - de.monocles.browser: https://f-droid.org/packages/de.monocles.browser/
+- Privacy Browser - com.stoutner.privacybrowser.standard: https://f-droid.org/packages/com.stoutner.privacybrowser.standard/
+- Acode IDE - com.foxdebug.acode: https://f-droid.org/packages/com.foxdebug.acode/
+
+If iOS/iPadOS, also Acode: 
+- Acode IDE: https://apps.apple.com/app/acode-editor/id6815644799
+- Minip Playground: https://apps.apple.com/us/app/minip-html-js-playground/id6463115915
 
 Another platform? Just browser is okay.
