@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" 
-	data-dark-strategy="x-cielab-lightness-inversion" 
+	data-dark-strategy="not-must-cielab-lightness-inversion" 
 	data-dark-algorithm="builtin" 
 >
 <head>
@@ -39,9 +39,11 @@ SPDX-FileCopyrightText: 2026  微玄
 <title>簡冊閱讀</title>
 <style>
 	
+	/* --n2perc(.1) -> 10% */
 	@function --n2perc(--x <number>) returns <percentage> {
 		result: calc(var(--x) * 100%);
 	}
+	/* --dim-07: --dim-mix(.07, --oklch-lighdark(var(--ink-source))); */
 	@function --dim-mix(--n <number>, --mix-base <color>) returns <color> {
 		--p: --n2perc(var(--n));
 		result: color-mix(
@@ -50,6 +52,15 @@ SPDX-FileCopyrightText: 2026  微玄
 			transparent
 		);
 	}
+	/* --dim-07: --dim(.07, var(--ink-source)); */
+	@function --dim(--n <number>, --base-ink <color>) returns <color> {
+		/** eq -- light-dark(rgb(from var(--base-ink) r g b / var(--n)), rgb(from var(--inverse-ink) r g b / var(--n))) **/
+		/** eq -- color-mix(in srgb, light-dark(var(--base-ink), var(--inverse-ink)) --n2perc(var(--n)), transparent) **/
+		
+		--dim-mixbase: --oklch-lighdark(var(--base-ink));
+		result: --dim-mix(var(--n), var(--dim-mixbase));
+	}
+	/* --paper-dark: --ok2dark(var(--paper-source)) */
 	@function --ok2dark(--c <color>) returns <color> {
 		--h-ratio-zong: 0.82;
 		--h-ratio-cui: 1.82;
@@ -77,6 +88,7 @@ SPDX-FileCopyrightText: 2026  微玄
 			/**h**/
 		);
 	}
+	/* --paper: --oklch-lighdark(var(--paper-source)) */
 	@function --oklch-lighdark(--c <color>) returns <color> {
 		result: light-dark(var(--c), --ok2dark(var(--c)));
 	}
@@ -191,30 +203,11 @@ SPDX-FileCopyrightText: 2026  微玄
 		[data-dark-source="android-webview"]) {
 		
 		/* ---- 半透明暗幕基准 ---- */
-		/**--dim-base: #000;**/
-		/**--dim-inverse: #fff;**/
-		--dim-base: var(--ink-source);
-		--dim-inverse: --ok2dark(var(--dim-base));
+		/**--dim-base: #000;**/ /**--dim-inverse: #fff;**/
+		--dim-base: var(--ink-source); --dim-inverse: --ok2dark(var(--dim-base));
 		--dim-mixbase: light-dark(var(--dim-base), var(--dim-inverse));
-		/*--dim-mixbase: --oklch-lighdark(var(--ink-source));**/
 		
 		/* ---- 黑半透明：按 α 分档，暗作用途在深色下翻白 ---- */
-		/**--dim-05: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .05));**/
-		/**--dim-06: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .06));**/
-		/**--dim-08: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .08));**/
-		/**--dim-15: light-dark(rgb(0 0 0 / .15), rgb(255 255 255 / .15));**/
-		/**--dim-16: light-dark(rgb(0 0 0 / .16), rgb(255 255 255 / .16));**/
-		/**--dim-25: light-dark(rgb(0 0 0 / .25), rgb(255 255 255 / .25));**/
-		/**--dim-28: light-dark(rgb(0 0 0 / .28), rgb(255 255 255 / .28));**/
-		/**--dim-05: light-dark(rgb(from var(--dim-base) r g b / .05), rgb(from var(--dim-inverse) r g b / .05));**/
-		/**--dim-06: light-dark(rgb(from var(--dim-base) r g b / .06), rgb(from var(--dim-inverse) r g b / .06));**/
-		/**--dim-08: light-dark(rgb(from var(--dim-base) r g b / .08), rgb(from var(--dim-inverse) r g b / .08));**/
-		/**--dim-15: light-dark(rgb(from var(--dim-base) r g b / .15), rgb(from var(--dim-inverse) r g b / .15));**/
-		/**--dim-16: light-dark(rgb(from var(--dim-base) r g b / .16), rgb(from var(--dim-inverse) r g b / .16));**/
-		/**--dim-25: light-dark(rgb(from var(--dim-base) r g b / .25), rgb(from var(--dim-inverse) r g b / .25));**/
-		/**--dim-28: light-dark(rgb(from var(--dim-base) r g b / .28), rgb(from var(--dim-inverse) r g b / .28));**/
-		/**--dim-30: light-dark(rgb(from var(--dim-base) r g b / .30), rgb(from var(--dim-inverse) r g b / .30));**/
-		/**--dim-35: light-dark(rgb(from var(--dim-base) r g b / .35), rgb(from var(--dim-inverse) r g b / .35));**/
 		--dim-05: --dim-mix(.05, var(--dim-mixbase));
 		--dim-06: --dim-mix(.06, var(--dim-mixbase));
 		--dim-08: --dim-mix(.08, var(--dim-mixbase));
@@ -224,10 +217,19 @@ SPDX-FileCopyrightText: 2026  微玄
 		--dim-28: --dim-mix(.28, var(--dim-mixbase));
 		--dim-30: --dim-mix(.30, var(--dim-mixbase));
 		--dim-35: --dim-mix(.35, var(--dim-mixbase));
+		/**--dim-05: --dim(.05, var(--dim-base));**/
+		/**--dim-06: --dim(.06, var(--dim-base));**/
+		/**--dim-08: --dim(.08, var(--dim-base));**/
+		/**--dim-15: --dim(.15, var(--dim-base));**/
+		/**--dim-16: --dim(.16, var(--dim-base));**/
+		/**--dim-25: --dim(.25, var(--dim-base));**/
+		/**--dim-28: --dim(.28, var(--dim-base));**/
+		/**--dim-30: --dim(.30, var(--dim-base));**/
+		/**--dim-35: --dim(.35, var(--dim-base));**/
 		
 		/* ---- 綫 ---- */
-		/**--line: light-dark(rgb(from var(--dim-base) r g b / var(--line-alpha)), rgb(from var(--dim-inverse) r g b / var(--line-alpha)));**/
 		--line: --dim-mix(var(--line-alpha), var(--dim-mixbase));
+		/**--line: --dim(var(--line-alpha), var(--ink-source));**/
 		
 		/* ---- 危险色：边框与底色成对 ---- */
 		--danger-border: light-dark(rgb(150 40 30 / .45), rgb(220 90 70 / .55));
