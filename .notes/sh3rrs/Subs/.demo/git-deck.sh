@@ -1225,6 +1225,9 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			echo '... (TODO) ...' && 
 			echo && 
 			: ) && 
+		#: git-deck sp all-sync [<superdir-gitdir> ...]
+		#. git-deck sp all-sync pure.yph-src
+		#. git-deck sp all-sync *
 		alias all-sync=all_sync && all_sync () 
 		(
 			_param_tools params_roll "${@:-.}" | _all_sync && 
@@ -1574,6 +1577,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			: ) 9</dev/tty && 
 		
 		#: git-deck sp all-push [<git-dir> ...]
+		#. git-deck sp all-push pure.yph-src/pure.lexicals.git
 		alias all-push=all_push && all_push () 
 		(
 			echo :: pushing to remotes in: "${@:-.}" :: && 
