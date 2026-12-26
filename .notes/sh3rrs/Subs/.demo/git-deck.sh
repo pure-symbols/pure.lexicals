@@ -208,8 +208,8 @@ Libs ()
 				echo '
 					case "$(echo "${'"$NAME_EMBEDDED"':-'"$BOOL_DEFAULT"'}" | tr -- '"'"'[:lower:]'"'"' '"'"'[:upper:]'"'"')" 
 					in 
-						(Y|YES|T|TRUE|O|ON|OK) local __'"$NAME_EMBEDDED"'__=true ;; 
-						(N|NO|F|FALSE|X|OFF|NOT) local __'"$NAME_EMBEDDED"'__=false ;; 
+						(Y|YES|T|TRUE|O|ON|OK)    __'"$NAME_EMBEDDED"'__=true ;; 
+						(N|NO|F|FALSE|X|OFF|NOT)  __'"$NAME_EMBEDDED"'__=false ;; 
 						(*) 1>&2 echo Err: unknown kwargs '"$NAME_EMBEDDED"': "'"'"'${'"$NAME_EMBEDDED"'}'"'"'": only support true/false. ; return 13 ;; 
 					esac && 
 					: ' && 
@@ -1258,7 +1258,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 						1>&2 awk -v rmt="'${rmt}'" -v show=existed: -- '{ print show,rmt,$0 }' && 
 						: ) ;
 						then echo "${rmt}" ;
-						else { 1>&2 echo unfound: "'${rmt}'" '<undefined>' ; return 59 ; } ;
+						else { 1>&2 echo not found: "'${rmt}'" '<undefined>' ; return 59 ; } ;
 					fi && 
 					:; 
 				done && 
@@ -1391,8 +1391,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 					(
 						case "$(echo "${1}" | tr -- '[:upper:]' '[:lower:]')" 
 						in 
-							(remote)   __sub_mark__=remote  && shift ;; 
-							(local)    __sub_mark__=local   && shift ;; 
+							(remote) local  __sub_mark__=remote  && shift ;; 
+							(local)  local  __sub_mark__=local   && shift ;; 
 							(*) 1>&2 echo necessity: check: :check_ancestor: Unknown sub cmd "'$1'" '(only support remote|local).' ; return 16 ;;
 						esac && 
 						
@@ -1403,13 +1403,26 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 						
 						_subcheck_ancestor () 
 						(
-							{ TMP_REPO="$(mktemp -d)" || exit 10 ; } && 
-							{ trap 'rm -rf "${TMP_REPO}"' EXIT ; } && 
-							{ git init --bare -q "${TMP_REPO}" || exit 19 ; } && 
 							{ GIT_DIR_ABS="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" || exit 11 ; } && 
-							{ echo "${GIT_DIR_ABS}/objects" > "${TMP_REPO}/objects/info/alternates" || exit 17 ; } && 
-							git -C "${TMP_REPO}" fetch --filter=tree:0 --no-tags -q "${remote_name}" "${ref_path}" && 
+							1>&2 echo necessity: check: :check_ancestor: :_subway: git-dir-abs using: "'${GIT_DIR_ABS}'" && 
+							#. _2base %2F "$(pwd)" | perl -MURI::Escape -lne 'print uri_unescape($_)' #==> _2base / "$(pwd)"
+							#. _2base / "$(pwd)" | perl -MURI::Escape -lne 'print uri_escape($_)'    #==> _2base %2F "$(pwd)"
+							_2base () ( sp="${1:-%2F}" && shift && for x in "$@" ; do echo "$(basename "$(dirname "${x}")")${sp}$(basename "${x}")" ; done ) && 
+							{ TMP_REPO="$(mktemp -d -p "${GIT_DIR_ABS}/../.." ".tmp_subcheck_ancestor%0A$(_2base %2F "${GIT_DIR_ABS}")%0A-XXXXXX")" || exit 10 ; } && 
+							1>&2 echo necessity: check: :check_ancestor: :_subway: tmp-repo using: "'${TMP_REPO}'" && 
+							{ trap 'rm -rf "${TMP_REPO}"' EXIT ; } && 
+							: && 
+							{ git init --bare -q "${TMP_REPO}" || exit 19 ; } && 
+							#:: 下邊 Git 解析 alternates 的相对路径是相对于 ${TMP_REPO}/objects（不是仓库根），所以要多一個 .. 。
+							{ echo "../../$(_2base / "${GIT_DIR_ABS}")/objects" > "${TMP_REPO}/objects/info/alternates" || exit 17 ; } && 
+							{
+								git -C "${TMP_REPO}" fetch --filter=tree:0 --no-tags -q "$(git remote get-url "${remote_name}")" "${ref_path}" || 
+								git -C "${TMP_REPO}" fetch --filter=blob:none --no-tags -q "$(git remote get-url "${remote_name}")" "${ref_path}" && 
+								:; 
+							} && 
+							1>&2 echo necessity: check: :check_ancestor: :_subway: pre chking by '`git -C '"'${TMP_REPO}'"' cat-file -e '"'${hash_local}^{commit}'"'`' && 
 							git -C "${TMP_REPO}" cat-file -e "${hash_local}^{commit}" && 
+							1>&2 echo necessity: check: :check_ancestor: :_subway: pre chking by '`git -C '"'${TMP_REPO}'"' cat-file -e '"'${hash_remote}^{commit}'"'`' && 
 							git -C "${TMP_REPO}" cat-file -e "${hash_remote}^{commit}" && 
 							case "$__sub_mark__" 
 							in 
@@ -1419,7 +1432,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 							esac && 
 							: ) && 
 						
-						if git -C "${TMP_REPO}" cat-file -e "${hash_remote}^{commit}" ;
+						1>&2 echo necessity: check: :check_ancestor: pre chking by '`git -C . cat-file -e '"'${hash_remote}^{commit}'"'`' && 
+						if git -C . cat-file -e "${hash_remote}^{commit}" ;
 						then 
 							case "$__sub_mark__" 
 							in 
@@ -1434,7 +1448,9 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 						fi && 
 						: ) && 
 					
+					#: has "$@"
 					eval "$(_chkhas_codes CHECK_REMOTE_EXISTS)" && 
+					
 					for rmt in "$@" ;
 					do 
 						CHECK_REMOTE_EXISTS=x corresp_local "${rmt}" | while read -r -- _rmt ref_path hash_remote hash_local ;
@@ -1578,6 +1594,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		
 		#: git-deck sp all-push [<git-dir> ...]
 		#. git-deck sp all-push pure.yph-src/pure.lexicals.git
+		#. SKIP_BASEUP=y git-deck sp all-push pure.yph-src/pure.lexicals.git
 		alias all-push=all_push && all_push () 
 		(
 			echo :: pushing to remotes in: "${@:-.}" :: && 
