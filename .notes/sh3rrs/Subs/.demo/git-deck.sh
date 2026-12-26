@@ -1380,6 +1380,57 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 							cat - && 
 						: ) && 
 					
+					check_ancestor () 
+					#. 👇 git merge-base --is-ancestor "${hash_remote}" "${hash_local}"
+					#. 💨 check_ancestor remote "${ref_path}" "${hash_local}" "${_rmt}" "${hash_remote}"
+					#. 👇 git merge-base --is-ancestor "${hash_local}" "${hash_remote}"
+					#. 💨 check_ancestor local "${ref_path}" "${hash_local}" "${_rmt}" "${hash_remote}"
+					(
+						case "$(echo "${1}" | tr -- '[:upper:]' '[:lower:]')" 
+						in 
+							(remote)   __sub_mark__=remote  && shift ;; 
+							(local)    __sub_mark__=local   && shift ;; 
+							(*) 1>&2 echo necessity: check: :check_ancestor: Unknown sub cmd "'$1'" '(only support remote|local).' ; return 16 ;;
+						esac && 
+						
+						local ref_path="${1}" && shift 1 && 
+						local hash_local="${1}" && shift 1 && 
+						local remote_name="${1}" && shift 1 && 
+						local hash_remote="${1}" && shift 1 && 
+						
+						_subcheck_ancestor () 
+						(
+							{ TMP_REPO="$(mktemp -d)" || exit 10 ; } && 
+							{ trap 'rm -rf "${TMP_REPO}"' EXIT ; } && 
+							{ git init --bare -q "${TMP_REPO}" || exit 19 ; } && 
+							{ GIT_DIR_ABS="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" || exit 11 ; } && 
+							{ echo "${GIT_DIR_ABS}/objects" > "${TMP_REPO}/objects/info/alternates" || exit 17 ; } && 
+							git -C "${TMP_REPO}" fetch --filter=tree:0 --no-tags -q "${remote_name}" "${ref_path}" && 
+							git -C "${TMP_REPO}" cat-file -e "${hash_local}^{commit}" && 
+							git -C "${TMP_REPO}" cat-file -e "${hash_remote}^{commit}" && 
+							case "$__sub_mark__" 
+							in 
+								(remote)  git -C "${TMP_REPO}" merge-base --is-ancestor "${hash_remote}" "${hash_local}" && : ;;
+								(local)   git -C "${TMP_REPO}" merge-base --is-ancestor "${hash_local}" "${hash_remote}" && : ;;
+								(*) 1>&2 echo :subcheck_ancestor: '**CANNOT_COME_HERE**' necessity: check: Unknown sub cmd "'$__sub_mark__'" '(only support remote|local).' ; exit 666 ;;
+							esac && 
+							: ) && 
+						
+						if git -C "${TMP_REPO}" cat-file -e "${hash_remote}^{commit}" ;
+						then 
+							case "$__sub_mark__" 
+							in 
+								(remote)  git -C . merge-base --is-ancestor "${hash_remote}" "${hash_local}" && : ;;
+								(local)   git -C . merge-base --is-ancestor "${hash_local}" "${hash_remote}" && : ;;
+								(*) 1>&2 echo :check_ancestor: '**CANNOT_COME_HERE**' necessity: check: Unknown sub cmd "'$__sub_mark__'" '(only support remote|local).' ; exit 666 ;;
+							esac && 
+							:; 
+						else 
+							_subcheck_ancestor && 
+							:; 
+						fi && 
+						: ) && 
+					
 					eval "$(_chkhas_codes CHECK_REMOTE_EXISTS)" && 
 					for rmt in "$@" ;
 					do 
@@ -1393,20 +1444,22 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 							: 去者 遠不空 須此为先或空而遠为后者 可过 否則留作业之 && 
 							case "$__sub_mark__" 
 							in 
-								(pull)
+								(pull) 
 									{ 1>&2 test -n "${hash_remote}" || eval "$(_cnt_codes $? ERR_BLAK.RMT_HASH)" ; } && 
 									{ 1>&2 test "${hash_remote}" != '_' || eval "$(_cnt_codes $? ODD_NONE.RMT_HASH)" ; } && 
 									{ 1>&2 test -n "${hash_local}" || eval "$(_esc_codes $? @@@ERR_BLAK.LCO_HASH)" ; } && 
 									{ 1>&2 test "${hash_local}" != '_' || eval "$(_esc_codes $? @@@ODD_NONE.LCO_HASH)" ; } && 
-									{ 1>&2 git merge-base --is-ancestor "${hash_remote}" "${hash_local}" || eval "$(_esc_codes $? @@@ODD_LATE.LCO_HASH)" ; } && 
+									#; { 1>&2 git merge-base --is-ancestor "${hash_remote}" "${hash_local}" || eval "$(_esc_codes $? @@@ODD_LATE.LCO_HASH)" ; } && 
+									{ 1>&2 check_ancestor remote "${ref_path}" "${hash_local}" "${_rmt}" "${hash_remote}" || eval "$(_esc_codes $? @@@ODD_LATE.LCO_HASH)" ; } && 
 									{ 1>&2 false || eval "$(_cnt_codes $? ODD_FFRES.LCO_HASH)" ; } && 
 									: ;; 
-								(push)
+								(push) 
 									{ 1>&2 test -n "${hash_local}" || eval "$(_cnt_codes $? ERR_BLAK.LCO_HASH)" ; } && 
 									{ 1>&2 test "${hash_local}" != '_' || eval "$(_cnt_codes $? ODD_NONE.LCO_HASH)" ; } && 
 									{ 1>&2 test -n "${hash_remote}" || eval "$(_esc_codes $? @@@ERR_BLAK.RMT_HASH)" ; } && 
 									{ 1>&2 test "${hash_remote}" != '_' || eval "$(_esc_codes $? @@@ODD_NONE.RMT_HASH)" ; } && 
-									{ 1>&2 git merge-base --is-ancestor "${hash_local}" "${hash_remote}" || eval "$(_esc_codes $? @@@ODD_LATE.RMT_HASH)" ; } && 
+									#; { 1>&2 git merge-base --is-ancestor "${hash_local}" "${hash_remote}" || eval "$(_esc_codes $? @@@ODD_LATE.RMT_HASH)" ; } && 
+									{ 1>&2 check_ancestor local "${ref_path}" "${hash_local}" "${_rmt}" "${hash_remote}" || eval "$(_esc_codes $? @@@ODD_LATE.RMT_HASH)" ; } && 
 									{ 1>&2 false || eval "$(_cnt_codes $? ODD_FFRES.RMT_HASH)" ; } && 
 									: ;; 
 							esac && 
