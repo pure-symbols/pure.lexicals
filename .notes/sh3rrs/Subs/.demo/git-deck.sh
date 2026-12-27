@@ -1348,6 +1348,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 					esac && 
 					
 					_esc_codes () 
+					#: 止退提示
 					(
 						echo '
 							{ 
@@ -1357,6 +1358,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 							}' && 
 						: ) && 
 					_cnt_codes () 
+					#: 繼進提示
 					(
 						echo '
 							{ 
