@@ -703,10 +703,10 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				(*) 1>&2 echo shallow_take: Error: unsupported sub command "'${1}'". ; return 117 ;;
 			esac && 
 			
-			1>&2 echo :: clone_play: executing '`'git "${__sub_cmd__}" --progress --depth 1 "$@"'`' && 
+			1>&2 echo :: clone_play: executing '`'git ${GIT_FLAGS:-} "${__sub_cmd__}" --progress --depth 1 "$@"'`' && 
 			eval "$(_cmnd_tools _retry_asking init_codes)" && : 其尝适询 && 
 			while ! ( 
-				git "${__sub_cmd__}" --progress --depth 1 "$@" 2>&1 && 
+				git ${GIT_FLAGS:-} "${__sub_cmd__}" --progress --depth 1 "$@" 2>&1 && 
 				case "${__sub_cmd__}" in (fetch) sync_play simple_cleaning now && : ;; esac && 
 				: ) ;
 			do 
@@ -790,10 +790,10 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		(
 			AUTO_UNSHALLOW_DEEPEN="${AUTO_UNSHALLOW_DEEPEN:-65536}" && 
 			{
-				1>&2 echo unshallowing:: git fetch --deepen "$AUTO_UNSHALLOW_DEEPEN" "$@" && 
+				1>&2 echo unshallowing:: git ${GIT_FLAGS:-} fetch --deepen "$AUTO_UNSHALLOW_DEEPEN" "$@" && 
 				while repo_chk shallow . ;
 				do 
-					git fetch --deepen "$AUTO_UNSHALLOW_DEEPEN" "$@" && 
+					git ${GIT_FLAGS:-} fetch --deepen "$AUTO_UNSHALLOW_DEEPEN" "$@" && 
 					sync_play simple_cleaning now && 
 					:; 
 				done && 
@@ -802,11 +802,11 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			{
 				if repo_chk shallow . ;
 				then 
-					1>&2 echo unshallowing:: git fetch --unshallow "$@" && 
+					1>&2 echo unshallowing:: git ${GIT_FLAGS:-} fetch --unshallow "$@" && 
 					while 
 					! ( 
 						sync_play simple_cleaning now && 
-						git fetch --unshallow "$@" && 
+						git ${GIT_FLAGS:-} fetch --unshallow "$@" && 
 						: ) ;
 					do 1>&2 echo tried: "$((++try_unshallow))" for unshallow && :; done && 
 					:; 
@@ -896,7 +896,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		(
 			_bare_up () 
 			(
-				while ! ( git remote update "$@" && : ) ;
+				while ! ( git ${GIT_FLAGS:-} remote update "$@" && : ) ;
 				do 1>&2 echo tried: "$((++try_update))" for remote update && :; done && 
 				for _rmt in "$@" ;
 				do IS_BARE=y sync_play pull_full "$_rmt" . && :; done && 
@@ -1284,7 +1284,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				for rmt in "$@" ;
 				do 
 					: 各支所執 && 
-					while ! git ls-remote -- "${rmt}" 'refs/heads/*' ;
+					while ! git ${GIT_FLAGS:-} ls-remote -- "${rmt}" 'refs/heads/*' ;
 					do 1>&2 echo fail: "$((++_retried_ls_remote))" retried ls remote "'${rmt}'" ; 
 					done | 
 						awk -- '
@@ -1416,8 +1416,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 							#:: 下邊 Git 解析 alternates 的相对路径是相对于 ${TMP_REPO}/objects（不是仓库根），所以要多一個 .. 。
 							{ echo "../../$(_2base / "${GIT_DIR_ABS}")/objects" > "${TMP_REPO}/objects/info/alternates" || exit 17 ; } && 
 							{
-								git -C "${TMP_REPO}" fetch --filter=tree:0 --no-tags -q "$(git remote get-url "${remote_name}")" "${ref_path}" || 
-								git -C "${TMP_REPO}" fetch --filter=blob:none --no-tags -q "$(git remote get-url "${remote_name}")" "${ref_path}" && 
+								git ${GIT_FLAGS:-} -C "${TMP_REPO}" fetch --filter=tree:0 --no-tags -q "$(git remote get-url "${remote_name}")" "${ref_path}" || 
+								git ${GIT_FLAGS:-} -C "${TMP_REPO}" fetch --filter=blob:none --no-tags -q "$(git remote get-url "${remote_name}")" "${ref_path}" && 
 								:; 
 							} && 
 							1>&2 echo necessity: check: :check_ancestor: :_subway: pre chking by '`git -C '"'${TMP_REPO}'"' cat-file -e '"'${hash_local}^{commit}'"'`' && 
@@ -1530,8 +1530,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			while 
 			! { 
 			if ! "${IS_BARE}" && : 其令选行 ;
-				then git push "$@" --branches -- "${_git_remote}" ;
-				else git push "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' ;
+				then git ${GIT_FLAGS:-} push "$@" --branches -- "${_git_remote}" ;
+				else git ${GIT_FLAGS:-} push "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' ;
 			fi || 
 				remote necessity verific "${_git_remote}" push && 
 			:; } ;
@@ -1539,8 +1539,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				: 此下 乃复试探 有询 && 
 				: 曰回显 && 
 				1>&2 echo tried: "$((++try_push))" for '`'"$(if ! "${IS_BARE}" && : 其显选出 ;
-					then echo "git push $* --branches -- ${_git_remote}" ;
-					else echo "git push $* -- ${_git_remote} 'refs/heads/*:refs/heads/*'" ;
+					then echo git ${GIT_FLAGS:-} "push $* --branches -- ${_git_remote}" ;
+					else echo git ${GIT_FLAGS:-} "push $* -- ${_git_remote} 'refs/heads/*:refs/heads/*'" ;
 				fi)"'`' in "'$(_cmnd_tools _curr_dir .)'" && 
 				: 尝适询 && 
 				eval "$(FD_TTY=9 _cmnd_tools _retry_asking body_codes)" && 
@@ -1571,10 +1571,10 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			while 
 			! { 
 			if ! "${IS_BARE}" && : 其令选行 ;
-				then git fetch "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' '^'"${_symbref_head}" ;
+				then git ${GIT_FLAGS:-} fetch "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' '^'"${_symbref_head}" ;
 				else SKIP_BARE_TRYLOOP=y $(
 					subs kwargs choose_bool SKIP_BARE_UPWEAR no '_cmnd_tools _run_identity' 'bare_play updator' && 
-					: ) git fetch "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' ;
+					: ) git ${GIT_FLAGS:-} fetch "$@" -- "${_git_remote}" 'refs/heads/*:refs/heads/*' ;
 			fi || 
 				remote necessity verific "${_git_remote}" pull && 
 			:; } ;
@@ -1582,8 +1582,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				: 此下 乃复试探 有询 && 
 				: 曰回显 && 
 				1>&2 echo tried: "$((++try_pull))" for '`'"$(if ! "${IS_BARE}" && : 其显选出 ;
-					then echo "git fetch $* -- ${_git_remote} 'refs/heads/*:refs/heads/*' '^${_symbref_head}'" ;
-					else echo "git fetch $* -- ${_git_remote} 'refs/heads/*:refs/heads/*'" ;
+					then echo git ${GIT_FLAGS:-} "fetch $* -- ${_git_remote} 'refs/heads/*:refs/heads/*' '^${_symbref_head}'" ;
+					else echo git ${GIT_FLAGS:-} "fetch $* -- ${_git_remote} 'refs/heads/*:refs/heads/*'" ;
 				fi)"'`' in "'$(_cmnd_tools _curr_dir .)'" && 
 				: 尝适询 && 
 				eval "$(FD_TTY=9 _cmnd_tools _retry_asking body_codes)" && 
@@ -1595,6 +1595,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		#: git-deck sp all-push [<git-dir> ...]
 		#. git-deck sp all-push pure.yph-src/pure.lexicals.git
 		#. SKIP_BASEUP=y git-deck sp all-push pure.yph-src/pure.lexicals.git
+		#. GIT_FLAGS='-c http.proxy=http://127.0.0.1:7897' SKIP_BASEUP=y git-deck sp all-push pure.yph-src/pure.lexicals.git
 		alias all-push=all_push && all_push () 
 		(
 			echo :: pushing to remotes in: "${@:-.}" :: && 
@@ -1692,13 +1693,13 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 					echo base_up: update from remote for "'${gitdir}'" && 
 					while 
 					! if ! "${__IS_BARE__}" ;
-						then git pull ;
-						else bare_play updator git remote update ;
+						then git ${GIT_FLAGS:-} pull ;
+						else bare_play updator git ${GIT_FLAGS:-} remote update ;
 					fi ;
 					do 
 						echo base_up: tried: "$((++try_pull_base_upgrade))" for '`'"$(if ! "${__IS_BARE__}" ;
-							then echo "git pull" ;
-							else echo "git remote update" ;
+							then echo "git ${GIT_FLAGS:-} pull" ;
+							else echo "git ${GIT_FLAGS:-} remote update" ;
 						fi)"'`' in "'${gitdir}'" && 
 						:; 
 					done && 
@@ -1731,11 +1732,11 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 			local branch_name="${1}" && shift && 
 			local remote_name="${1}" && shift && 
 			
-			git fetch "${remote_name}" "${branch_name}" && 
+			git ${GIT_FLAGS:-} fetch "${remote_name}" "${branch_name}" && 
 			git log --oneline --reverse "${remote_name}/${branch_name}".."${branch_name}" | while read -r -- hash msg
 			do 
 				echo : pushing "'$hash'" to "${remote_name}" :: "$msg" && 
-				{ git push "${remote_name}" "$hash":"refs/heads/${branch_name}" || break ; } && 
+				{ git ${GIT_FLAGS:-} push "${remote_name}" "$hash":"refs/heads/${branch_name}" || break ; } && 
 				:; 
 			done && 
 			: ) && 
