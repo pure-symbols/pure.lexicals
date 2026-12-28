@@ -139,7 +139,7 @@ Subs ()
 		in 
 			(i|in|inside|inner)      _help_ctrl='i'  ;; 
 			(o|out|outside|outter)   _help_ctrl=''   ;; 
-			(_) 1>&2 echo '[ERROR]: subs: frames: EVAL_PLACE: only support `inside` or `outside`.' ; return 7 ;; 
+			(*) 1>&2 echo '[ERROR]: subs: frames: EVAL_PLACE: only support `inside` or `outside`.' ; return 7 ;; 
 		esac && 
 		
 		: 亓可别名 去别承体 && 
@@ -204,13 +204,14 @@ Subs ()
 			echo '
 				case "$(echo "${'"$NAME_EMBEDDED"':-'"$BOOL_DEFAULT"'}" | tr -- '"'"'[:lower:]'"'"' '"'"'[:upper:]'"'"')" 
 				in 
-					(Y|YES|T|TRUE|O|ON|OK) local __'"$NAME_EMBEDDED"'__=true ;; 
-					(N|NO|F|FALSE|X|OFF|NOT) local __'"$NAME_EMBEDDED"'__=false ;; 
-					(_) 1>&2 echo unknown kwargs '"$NAME_EMBEDDED"': "'"'"'${'"$NAME_EMBEDDED"'}'"'"'": only support true/false. ; return 13 ;; 
+					(Y|YES|T|TRUE|O|ON|OK)    __'"$NAME_EMBEDDED"'__=true ;; 
+					(N|NO|F|FALSE|X|OFF|NOT)  __'"$NAME_EMBEDDED"'__=false ;; 
+					(*) 1>&2 echo Err: unknown kwargs '"$NAME_EMBEDDED"': "'"'"'${'"$NAME_EMBEDDED"'}'"'"'": only support true/false. ; return 13 ;; 
 				esac && 
 				: ' && 
 			: ) && 
 		
+		#. choose_bool REPLIES_BARE_STAT y '1>&2' ''
 		#. choose_bool SKIP_BARE_UPWEAR no 'bare_play updator' '_cmnd_tools _run_identity' && 
 		#. $(choose_bool SKIP_BARE_UPWEAR no 'bare_play updator' '_cmnd_tools _run_identity') && 
 		choose_bool () 
