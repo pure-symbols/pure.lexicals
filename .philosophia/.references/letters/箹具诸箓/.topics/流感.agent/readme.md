@@ -1,4 +1,7 @@
-
+---
+model: deepseek-4.1-flash-12*
+harness: chat.deepseek.com [深度思考, 網絡搜索]
+---
 
 (前略)
 
