@@ -277,8 +277,12 @@ Libs ()
 		
 		_std_exec () 
 		(
+			#. (echo true | _cmnd_tools _std_exec once) ; echo $?
 			#. (echo true | _cmnd_tools _std_exec once) && echo a || echo x
 			#. echo true | _cmnd_tools _std_exec once echo status is:
+			#. xx () ( echo true | tee >(_cmnd_tools _std_exec once echo ::HAHA:: '~') | cat )
+			#. xx () ( echo true | tee >(1>&2 _cmnd_tools _std_exec once echo ::HAHA:: '~') | cat )
+			#. xx () ( echo true | tee >(true && 1>&2 _cmnd_tools _std_exec once echo ::HAHA:: '~') | _cmnd_tools _std_exec once "$@" )
 			once () 
 			(
 				read -r -- xs && 
@@ -473,35 +477,56 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 	(
 		eval "$(subs frames codes_head)" && 
 		
+		## There's an err might happens on mintty which the 'git bash' on windows platform used.
+		## Such as: 
+		## 0:	xx () ( git rev-parse --is-inside-git-dir | tee >(1>&2 echo XXX) | ( while read x; do echo "$x"; done; : ) )       ; xx  # <-- will happens the ghost line
+		## 1:	xx () ( echo git rev-parse --is-inside-git-dir | tee >(1>&2 echo XXX) | ( while read x; do echo "$x"; done; : ) )   ; xx  # <-- will be normal ...
+		## 2:	xx () ( git rev-parse --is-inside-git-dir | cat | ( while read x; do echo "$x"; done; : ) )                         ; xx  # <-- will be normal ...
+		## 3:	xx () ( git rev-parse --is-inside-git-dir | tee >(1>&2 echo XXX) | ( while read x; do echo "$x"; done; echo YYY ) ) ; xx  # <-- will be normal ...
+		## 4:	xx () ( git rev-parse --is-inside-git-dir | tee >(1>&2 echo XXX) | ( cat -; : ) )                                   ; xx  # <-- will be normal ...
+		## 0:	xx () ( git rev-parse --is-inside-git-dir | tee >(1>&2 echo XXX) | ( while read x; do echo "$x"; done; : ) )   ; MSYS=enable_pcon=0 xx  # <-- will be normal ...
+		## The things I called 'ghost line' here: it will print more blank line before (and maybe also after) the git command's out/err
+		##  and after some times `xx` called this situation could disappear !! just like a ghost, 出現然後消失.
+		##  and this could only happens on gitbash-in-mintty, open it in "Windows Terminal" won't see that.
+		## Reason guess: core of mistake is from ConPTY on Windows (一個伪控制台).
+		##  when a 'Win-Natived-Program' like this 'git' working with things like 'tee >( ... )' in mintty,
+		##  it will using the ConPTY Adapter, and that mistake might happens here.
+		## So if you're using win-gitbash in its mintty window, you might could see 'repochk: ...' will having lots of 'ghost lines'
+		##  when using this tool, if your version of mintty same with me. But in some other terminal this won't appears.
+		
 		eval "$(subs kwargs codes_bool SHOW_HINTS yes)" && 
 		
+		#. gd rc gitdir pure.yph-src/pure.lexicals.git
 		alias gitdir=gitdir && gitdir () 
 		(
-			{ cd "${1:-.}" && shift 1 ; } && 
+			cd "${1:-.}" && { shift 1 ; :; } && 
 			git rev-parse --is-inside-git-dir | 
 				tee >( "${__SHOW_HINTS__}" && 1>&2 _cmnd_tools _std_exec once echo repochk: "\`$(pwd)\`" 'is inside gitdir ~' ) | 
 				_cmnd_tools _std_exec once "$@" && 
 			: ) && 
 		
+		#. gd rc worktree pure.yph-src/pure.lexicals.git
 		alias worktree=worktree && worktree () 
 		(
-			{ cd "${1:-.}" && shift 1 ; } && 
+			cd "${1:-.}" && { shift 1 ; :; } && 
 			git rev-parse --is-inside-work-tree | 
 				tee >( "${__SHOW_HINTS__}" && 1>&2 _cmnd_tools _std_exec once echo repochk: "\`$(pwd)\`" 'is inside worktree ~' ) | 
 				_cmnd_tools _std_exec once "$@" && 
 			: ) && 
 		
+		#. gd rc bare pure.yph-src/pure.lexicals.git
 		alias bare=bare && bare () 
 		(
-			{ cd "${1:-.}" && shift 1 ; } && 
+			cd "${1:-.}" && { shift 1 ; :; } && 
 			git rev-parse --is-bare-repository | 
 				tee >( "${__SHOW_HINTS__}" && 1>&2 _cmnd_tools _std_exec once echo repochk: "\`$(pwd)\`" 'is bare repository ~' ) | 
 				_cmnd_tools _std_exec once "$@" && 
 			: ) && 
 		
+		#. gd rc shallow pure.yph-src/pure.lexicals.git
 		alias shallow=shallow && shallow () 
 		(
-			{ cd "${1:-.}" && shift 1 ; } && 
+			cd "${1:-.}" && { shift 1 ; :; } && 
 			git rev-parse --is-shallow-repository | 
 				tee >( "${__SHOW_HINTS__}" && 1>&2 _cmnd_tools _std_exec once echo repochk: "\`$(pwd)\`" 'is shallow repository ~' ) | 
 				_cmnd_tools _std_exec once "$@" && 
@@ -1277,6 +1302,11 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				: ) && 
 			
 			#: [LIST_WITH_LOCAL=<y|N>] list_heads [<remote> ...]
+			#. gd sp rmt list_heads gh
+			#. gd sp rmt list_heads origin
+			#. gd sp rmt list_heads gh cb
+			#. LIST_WITH_LOCAL=y gd sp rmt list_heads origin
+			#. LIST_WITH_LOCAL=y gd sp rmt list_heads gh cb
 			list_heads () 
 			(
 				# { set -o pipefail -e || :; } && 
@@ -1284,8 +1314,13 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 				for rmt in "$@" ;
 				do 
 					: 各支所執 && 
+					eval "$(_cmnd_tools _retry_asking init_codes)" && : 此尝适询 && 
+					1>&2 echo working: list heads from remote "'${rmt}'" for "'$(_cmnd_tools _curr_dir .)'" && 
 					while ! git ${GIT_FLAGS:-} ls-remote -- "${rmt}" 'refs/heads/*' ;
-					do 1>&2 echo fail: "$((++_retried_ls_remote))" retried ls remote "'${rmt}'" ; 
+					do 
+						1>&2 echo fail: "$((++_retried_ls_remote))" retried ls remote "'${rmt}'" && 
+						1>&2 eval "$(FD_TTY=9 _cmnd_tools _retry_asking body_codes)" && 
+						:; 
 					done | 
 						awk -- '
 							{ ref = $2; oid = $1; print oid,from,ref }
@@ -1297,7 +1332,8 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 					then git for-each-ref --format=$'%(objectname)\t.local\t%(refname)' -- 'refs/heads/*' ;
 					else : ;
 				fi && 
-				: ) && 
+				: && 
+				: ) 9</dev/tty && 
 			
 			#: corresp_local [<remote> ...]
 			corresp_local () 
