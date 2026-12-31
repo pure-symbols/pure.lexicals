@@ -491,8 +491,9 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		## Reason guess: core of mistake is from ConPTY on Windows (一個伪控制台).
 		##  when a 'Win-Natived-Program' like this 'git' working with things like 'tee >( ... )' in mintty,
 		##  it will using the ConPTY Adapter, and that mistake might happens here.
-		## So if you're using win-gitbash in its mintty window, you might could see 'repochk: ...' will having lots of 'ghost lines'
-		##  when using this tool, if your version of mintty same with me. But in some other terminal this won't appears.
+		## So if you're using win-gitbash in its mintty window, you can see 'repochk: ...' might having lots of 'ghost lines'
+		##  when using this tool (such as during `ASKING_MAXTRY=8 eval "$(gd flow syncs daily . *)"`),
+		##  if your version of mintty same with me. But in some other terminal this won't appears.
 		
 		eval "$(subs kwargs codes_bool SHOW_HINTS yes)" && 
 		
@@ -1556,7 +1557,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		alias push-full=push_full && push_full () 
 		(
 			local _git_remote="${1:-}" && shift && 
-			local _gitdir="${1:-.}" && { shift ; : ; } && 
+			local _gitdir="${1:-.}" && { shift ; :; } && 
 			cd "${_gitdir}" && 
 			# local _symbref_head="$(git symbolic-ref -- HEAD)" && 
 			if test -z "${IS_BARE:-}" ;
@@ -1596,7 +1597,7 @@ alias gd=git_decks git-deck=git_decks git-decks=git_decks && git_decks ()
 		alias pull-full=pull_full && pull_full () 
 		(
 			local _git_remote="${1:-}" && shift && 
-			local _gitdir="${1:-.}" && { shift ; : ; } && 
+			local _gitdir="${1:-.}" && { shift ; :; } && 
 			cd "${_gitdir}" && 
 			local _symbref_head="$(git symbolic-ref -- HEAD)" && 
 			if test -z "${IS_BARE:-}" ;
